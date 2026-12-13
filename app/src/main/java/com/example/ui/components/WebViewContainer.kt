@@ -16,6 +16,9 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import com.example.data.CardinalConfigState
+import com.example.data.LiteBotConfigState
+import com.example.data.LiteBotTheme
 import com.example.data.UrlUtils
 
 private const val DESKTOP_USER_AGENT =
@@ -33,12 +36,15 @@ class WebViewCallbacks(
     val onLongPressLink: (String) -> Unit
 )
 
-@SuppressLint("SetJavaScriptEnabled")
+@SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
 fun createConfiguredWebView(
     context: Context,
     initialUrl: String,
     desktopMode: Boolean,
-    callbacksProvider: () -> WebViewCallbacks
+    callbacksProvider: () -> WebViewCallbacks,
+    jsBridge: FunTopJsBridge? = null,
+    cardinalConfigProvider: (() -> CardinalConfigState)? = null,
+    liteBotConfigProvider: (() -> LiteBotConfigState)? = null
 ): WebView {
     val webView = WebView(context).apply {
         layoutParams = ViewGroup.LayoutParams(
@@ -48,6 +54,10 @@ fun createConfiguredWebView(
         setBackgroundColor(Color.parseColor("#09121E"))
         isFocusable = true
         isFocusableInTouchMode = true
+    }
+
+    if (jsBridge != null) {
+        webView.addJavascriptInterface(jsBridge, "FunTopBridge")
     }
 
     val cookieManager = CookieManager.getInstance()
@@ -119,7 +129,12 @@ fun createConfiguredWebView(
             if (!url.isNullOrBlank()) {
                 callbacksProvider().onPageStarted(url)
                 if (view != null && UrlUtils.isFunPayHost(url)) {
-                    applyFunTopNewYearBranding(view)
+                    val liteCfg = liteBotConfigProvider?.invoke() ?: LiteBotConfigState()
+                    applyFunTopThemeCss(view, liteCfg)
+                    cardinalConfigProvider?.invoke()?.let { cfg ->
+                        view.evaluateJavascript(CardinalJsEngine.buildMenuAndPluginsScript(cfg), null)
+                    }
+                    view.evaluateJavascript(LiteBotJsEngine.buildLiteBotScript(liteCfg), null)
                 }
             }
             callbacksProvider().onNavigationStateChanged(
@@ -133,7 +148,12 @@ fun createConfiguredWebView(
             CookieManager.getInstance().flush()
             val finalUrl = url ?: view?.url.orEmpty()
             if (view != null && UrlUtils.isFunPayHost(finalUrl)) {
-                applyFunTopNewYearBranding(view)
+                val liteCfg = liteBotConfigProvider?.invoke() ?: LiteBotConfigState()
+                applyFunTopThemeCss(view, liteCfg)
+                cardinalConfigProvider?.invoke()?.let { cfg ->
+                    view.evaluateJavascript(CardinalJsEngine.buildMenuAndPluginsScript(cfg), null)
+                }
+                view.evaluateJavascript(LiteBotJsEngine.buildLiteBotScript(liteCfg), null)
             }
             callbacksProvider().onPageFinished(
                 finalUrl,
@@ -146,7 +166,12 @@ fun createConfiguredWebView(
         override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
             super.doUpdateVisitedHistory(view, url, isReload)
             if (view != null && UrlUtils.isFunPayHost(url)) {
-                applyFunTopNewYearBranding(view)
+                val liteCfg = liteBotConfigProvider?.invoke() ?: LiteBotConfigState()
+                applyFunTopThemeCss(view, liteCfg)
+                cardinalConfigProvider?.invoke()?.let { cfg ->
+                    view.evaluateJavascript(CardinalJsEngine.buildMenuAndPluginsScript(cfg), null)
+                }
+                view.evaluateJavascript(LiteBotJsEngine.buildLiteBotScript(liteCfg), null)
             }
             callbacksProvider().onNavigationStateChanged(
                 view?.canGoBack() ?: false,
@@ -170,7 +195,12 @@ fun createConfiguredWebView(
         override fun onProgressChanged(view: WebView?, newProgress: Int) {
             super.onProgressChanged(view, newProgress)
             if (view != null && newProgress >= 20 && UrlUtils.isFunPayHost(view.url)) {
-                applyFunTopNewYearBranding(view)
+                val liteCfg = liteBotConfigProvider?.invoke() ?: LiteBotConfigState()
+                applyFunTopThemeCss(view, liteCfg)
+                cardinalConfigProvider?.invoke()?.let { cfg ->
+                    view.evaluateJavascript(CardinalJsEngine.buildMenuAndPluginsScript(cfg), null)
+                }
+                view.evaluateJavascript(LiteBotJsEngine.buildLiteBotScript(liteCfg), null)
             }
             callbacksProvider().onProgressChanged(newProgress)
             callbacksProvider().onNavigationStateChanged(
@@ -266,232 +296,461 @@ private fun configureWebSettings(
     }
 }
 
-private fun applyFunTopNewYearBranding(webView: WebView) {
+private fun buildScenicWallpaperDataUri(theme: LiteBotTheme): String? {
+    val svg = when (theme) {
+        LiteBotTheme.FIREWATCH -> """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" preserveAspectRatio="xMidYMid slice">
+              <defs>
+                <linearGradient id="fwSky" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#1E0E2F"/>
+                  <stop offset="28%" stop-color="#6B2542"/>
+                  <stop offset="56%" stop-color="#D4503B"/>
+                  <stop offset="82%" stop-color="#F59E42"/>
+                  <stop offset="100%" stop-color="#FCD17A"/>
+                </linearGradient>
+                <radialGradient id="fwSun" cx="50%" cy="46%" r="36%">
+                  <stop offset="0%" stop-color="#FFF2B8" stop-opacity="0.95"/>
+                  <stop offset="45%" stop-color="#FDB462" stop-opacity="0.45"/>
+                  <stop offset="100%" stop-color="#D4503B" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+              <rect width="1080" height="1920" fill="url(#fwSky)"/>
+              <circle cx="540" cy="860" r="360" fill="url(#fwSun)"/>
+              <circle cx="540" cy="860" r="108" fill="#FFF3C4" opacity="0.9"/>
+              <path d="M0 1080 L190 960 L380 1050 L620 920 L840 1030 L1080 940 L1080 1920 L0 1920 Z" fill="#8C2F39" opacity="0.72"/>
+              <path d="M0 1240 L220 1120 L470 1210 L710 1090 L930 1190 L1080 1130 L1080 1920 L0 1920 Z" fill="#571B32" opacity="0.88"/>
+              <path d="M0 1420 L180 1330 L420 1410 L690 1300 L910 1390 L1080 1320 L1080 1920 L0 1920 Z" fill="#321126"/>
+              <path d="M0 1620 L80 1560 L120 1610 L170 1510 L215 1605 L280 1545 L335 1615 L410 1525 L465 1610 L540 1550 L600 1615 L680 1515 L740 1605 L825 1540 L890 1610 L965 1530 L1020 1600 L1080 1560 L1080 1920 L0 1920 Z" fill="#180918"/>
+            </svg>
+        """.trimIndent()
+
+        LiteBotTheme.RED_MOON -> """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" preserveAspectRatio="xMidYMid slice">
+              <defs>
+                <linearGradient id="rmSky" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#090307"/>
+                  <stop offset="45%" stop-color="#220710"/>
+                  <stop offset="85%" stop-color="#4A0D1C"/>
+                  <stop offset="100%" stop-color="#280710"/>
+                </linearGradient>
+                <radialGradient id="rmGlow" cx="50%" cy="35%" r="38%">
+                  <stop offset="0%" stop-color="#FF3B4E" stop-opacity="0.72"/>
+                  <stop offset="50%" stop-color="#B91C1C" stop-opacity="0.28"/>
+                  <stop offset="100%" stop-color="#19050B" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+              <rect width="1080" height="1920" fill="url(#rmSky)"/>
+              <circle cx="540" cy="650" r="420" fill="url(#rmGlow)"/>
+              <circle cx="540" cy="650" r="165" fill="#DC2626"/>
+              <circle cx="505" cy="615" r="145" fill="#EF4444" opacity="0.55"/>
+              <circle cx="180" cy="240" r="2.2" fill="#FDA4AF" opacity="0.7"/>
+              <circle cx="340" cy="170" r="1.8" fill="#FECDD3" opacity="0.6"/>
+              <circle cx="830" cy="220" r="2.4" fill="#FDA4AF" opacity="0.75"/>
+              <circle cx="910" cy="390" r="1.6" fill="#FECDD3" opacity="0.55"/>
+              <circle cx="140" cy="480" r="1.9" fill="#FECDD3" opacity="0.55"/>
+              <path d="M0 1220 L210 1090 L430 1190 L690 1060 L920 1170 L1080 1100 L1080 1920 L0 1920 Z" fill="#3B0B16" opacity="0.82"/>
+              <path d="M0 1410 L260 1290 L520 1395 L790 1280 L1080 1380 L1080 1920 L0 1920 Z" fill="#21060D"/>
+              <path d="M0 1600 L70 1525 L125 1595 L185 1495 L235 1590 L310 1530 L370 1600 L440 1510 L500 1595 L580 1535 L645 1600 L725 1500 L790 1590 L870 1525 L930 1595 L1010 1515 L1080 1580 L1080 1920 L0 1920 Z" fill="#0D0306"/>
+            </svg>
+        """.trimIndent()
+
+        LiteBotTheme.NEW_YEAR -> """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" preserveAspectRatio="xMidYMid slice">
+              <defs>
+                <linearGradient id="nySky" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#050B16"/>
+                  <stop offset="45%" stop-color="#0B192E"/>
+                  <stop offset="100%" stop-color="#132A47"/>
+                </linearGradient>
+                <radialGradient id="nyAurora" cx="55%" cy="32%" r="48%">
+                  <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.22"/>
+                  <stop offset="55%" stop-color="#22D3EE" stop-opacity="0.09"/>
+                  <stop offset="100%" stop-color="#050B16" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+              <rect width="1080" height="1920" fill="url(#nySky)"/>
+              <ellipse cx="560" cy="600" rx="540" ry="380" fill="url(#nyAurora)"/>
+              <circle cx="170" cy="220" r="2.2" fill="#E0F2FE" opacity="0.75"/>
+              <circle cx="420" cy="140" r="1.8" fill="#FDE68A" opacity="0.7"/>
+              <circle cx="760" cy="260" r="2.4" fill="#BAE6FD" opacity="0.8"/>
+              <circle cx="920" cy="180" r="1.7" fill="#E0F2FE" opacity="0.65"/>
+              <circle cx="290" cy="430" r="1.8" fill="#BAE6FD" opacity="0.5"/>
+              <path d="M0 1340 L240 1200 L480 1320 L760 1170 L1080 1300 L1080 1920 L0 1920 Z" fill="#0F233C" opacity="0.85"/>
+              <path d="M0 1560 L110 1470 L185 1550 L270 1445 L350 1545 L460 1465 L540 1555 L640 1440 L730 1550 L840 1460 L920 1545 L1010 1470 L1080 1530 L1080 1920 L0 1920 Z" fill="#071220"/>
+            </svg>
+        """.trimIndent()
+
+        LiteBotTheme.CYBER_FROST -> """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" preserveAspectRatio="xMidYMid slice">
+              <defs>
+                <linearGradient id="cfBg" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#040B14"/>
+                  <stop offset="50%" stop-color="#0A1E33"/>
+                  <stop offset="100%" stop-color="#081124"/>
+                </linearGradient>
+                <radialGradient id="cfGlow" cx="50%" cy="40%" r="45%">
+                  <stop offset="0%" stop-color="#06B6D4" stop-opacity="0.28"/>
+                  <stop offset="60%" stop-color="#8B5CF6" stop-opacity="0.12"/>
+                  <stop offset="100%" stop-color="#040B14" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+              <rect width="1080" height="1920" fill="url(#cfBg)"/>
+              <circle cx="540" cy="760" r="520" fill="url(#cfGlow)"/>
+              <path d="M0 1460 Q270 1360 540 1460 T1080 1440 L1080 1920 L0 1920 Z" fill="#091D2E" opacity="0.85"/>
+            </svg>
+        """.trimIndent()
+
+        else -> null
+    } ?: return null
+
+    val encoded = android.util.Base64.encodeToString(
+        svg.toByteArray(Charsets.UTF_8),
+        android.util.Base64.NO_WRAP
+    )
+    return "data:image/svg+xml;base64,$encoded"
+}
+
+fun applyFunTopThemeCss(
+    webView: WebView,
+    config: LiteBotConfigState = LiteBotConfigState()
+) {
+    val theme = config.selectedTheme
+    val hasCustomBg = config.customBackgroundDataUri.isNotBlank()
+    val useLightMode = theme.isLight && !hasCustomBg
+
+    if (useLightMode) {
+        val resetJs = """
+            (function() {
+                try {
+                    var oldStyle = document.getElementById('funtop-ny-style');
+                    if (oldStyle) oldStyle.remove();
+                    document.querySelectorAll('[data-funtop-surface]').forEach(function(el) {
+                        el.removeAttribute('data-funtop-surface');
+                        el.style.removeProperty('background-color');
+                        el.style.removeProperty('border-color');
+                        el.style.removeProperty('color');
+                    });
+                    document.querySelectorAll('[data-funtop-fg]').forEach(function(el) {
+                        el.removeAttribute('data-funtop-fg');
+                        el.style.removeProperty('color');
+                    });
+                    var lightBrand = document.getElementById('funtop-light-brand-style');
+                    if (!lightBrand) {
+                        lightBrand = document.createElement('style');
+                        lightBrand.id = 'funtop-light-brand-style';
+                        (document.head || document.documentElement).appendChild(lightBrand);
+                    }
+                    lightBrand.textContent = `
+                        .funtop-brand-badge {
+                            display: inline-flex !important; align-items: center !important; gap: 6px !important;
+                            font-family: system-ui, -apple-system, sans-serif !important;
+                            font-weight: 800 !important; font-size: 18px !important; color: #0F172A !important;
+                            text-decoration: none !important;
+                        }
+                        .funtop-brand-f {
+                            display: inline-flex !important; align-items: center !important; justify-content: center !important;
+                            width: 24px !important; height: 24px !important; border-radius: 7px !important;
+                            background: #2563EB !important; color: #FFFFFF !important; font-weight: 900 !important;
+                        }
+                        .funtop-brand-top { color: #2563EB !important; }
+                        .funtop-brand-snow { color: #0284C7 !important; font-size: 14px !important; }
+                    `;
+                } catch (e) {}
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(resetJs, null)
+        return
+    }
+
+    val bgHex = theme.bgHex
+    val surfaceHex = theme.surfaceHex
+    val panelHex = theme.panelHex
+    val glassBgCss = theme.glassBgCss
+    val borderHex = theme.borderHex
+    val headerStartHex = theme.headerStartHex
+    val headerMidHex = theme.headerMidHex
+    val accentHex = theme.accentHex
+    val accentBorderHex = theme.accentBorderHex
+    val linkHex = theme.linkHex
+    val brandIcon = if (theme == LiteBotTheme.NEW_YEAR) "❄️" else "⚡"
+
+    val wallpaperUri = if (hasCustomBg) {
+        config.customBackgroundDataUri
+    } else {
+        buildScenicWallpaperDataUri(theme).orEmpty()
+    }
+    val hasWallpaper = wallpaperUri.isNotBlank()
+    val dimAlpha = if (hasCustomBg) {
+        String.format(java.util.Locale.US, "%.2f", config.backgroundDimPercent / 100.0)
+    } else {
+        "0.12"
+    }
+    val outerBgRule = if (hasWallpaper) "transparent" else bgHex
+    val cardBgRule = if (hasWallpaper) glassBgCss else surfaceHex
+    val panelBgRule = if (hasWallpaper) glassBgCss else panelHex
+    val backdropRule = if (hasWallpaper) {
+        "backdrop-filter: blur(12px) saturate(135%) !important; -webkit-backdrop-filter: blur(12px) saturate(135%) !important;"
+    } else {
+        ""
+    }
+    val bodyBgImageRule = if (hasWallpaper) {
+        "background-image: linear-gradient(rgba(8, 10, 16, $dimAlpha), rgba(8, 10, 16, $dimAlpha)), url(\"$wallpaperUri\") !important; background-size: cover !important; background-position: center center !important; background-attachment: fixed !important; background-repeat: no-repeat !important;"
+    } else {
+        "background-image: none !important;"
+    }
+
     val js = """
         (function() {
             try {
+                var oldLight = document.getElementById('funtop-light-brand-style');
+                if (oldLight) oldLight.remove();
                 var style = document.getElementById('funtop-ny-style');
                 if (!style) {
                     style = document.createElement('style');
                     style.id = 'funtop-ny-style';
-                    style.textContent = `
-                        :root {
-                            color-scheme: dark !important;
-                        }
-                        html, body, .wrapper, .content-wrapper, .page-content, .page-content-full,
-                        #content, .content-with-cd, .promo-cd, .promo-games, .promo-games-all,
-                        .promo-game-list, .promo-game-list-header, .promo-games-filter,
-                        .container, .container-fluid, .row, main, section, .bg-light, .bg-white {
-                            background-color: #09121E !important;
-                            color: #F1F5F9 !important;
-                        }
-                        #header, header, .navbar, .navbar-default, .navbar-header {
-                            background: linear-gradient(90deg, #3D0A10 0%, #0F1D32 55%, #09121E 100%) !important;
-                            border-bottom: none !important;
-                            box-shadow: 0 3px 16px rgba(0, 0, 0, 0.45) !important;
-                        }
-                        .navbar-collapse, .navbar-default .navbar-collapse, .navbar-nav,
-                        .navbar-nav > li, .navbar-nav > li > a,
-                        .navbar-default .navbar-nav > .open > a,
-                        .navbar-default .navbar-nav > .open > a:focus,
-                        .navbar-default .navbar-nav > .open > a:hover,
-                        .dropdown-menu, .dropdown-menu > li, .dropdown-menu > li > a,
-                        .navbar-nav .open .dropdown-menu, .navbar-nav .open .dropdown-menu > li > a {
-                            background-color: #101D30 !important;
-                            border-color: #243B5C !important;
-                            color: #F1F5F9 !important;
-                        }
-                        .dropdown-menu > li > a:hover, .navbar-nav > li > a:hover {
-                            background-color: #192D4A !important;
-                            color: #FFFFFF !important;
-                        }
-                        .tc, .tc-item, .offer-list, .panel, .panel-default, .panel-heading, .panel-body,
-                        .card, .well, .modal-content, .modal-header, .modal-body, .modal-footer,
-                        .list-group-item, .chat, .chat-message-list, .chat-form, .promo-game-item,
-                        .table, .table > tbody > tr, .table > tbody > tr > td, .table > thead > tr > th,
-                        .alert, .popover, .tooltip-inner, .breadcrumb {
-                            background-color: #101D30 !important;
-                            border-color: #243B5C !important;
-                            color: #F1F5F9 !important;
-                        }
-                        .nav-tabs {
-                            border-bottom: 1px solid #243B5C !important;
-                        }
-                        .nav-tabs > li > a, .nav-pills > li > a {
-                            background-color: transparent !important;
-                            border: none !important;
-                            border-bottom: 2px solid transparent !important;
-                            color: #9FB4CE !important;
-                        }
-                        .counter-item, a.counter-item, .counter-list a,
-                        .pagination > li > a, .pagination > li > span {
-                            background-color: #132238 !important;
-                            border: 1px solid #2A4365 !important;
-                            color: #F1F5F9 !important;
-                        }
-                        .counter-item *, a.counter-item * {
-                            color: #F1F5F9 !important;
-                        }
-                        .counter-item .counter-param, a.counter-item .counter-param,
-                        .counter-item .counter-value, a.counter-item .counter-value {
-                            color: #9FB4CE !important;
-                        }
-                        .nav-tabs > li.active > a, .nav-tabs > li.active > a:focus, .nav-tabs > li.active > a:hover,
-                        .nav-pills > li.active > a, .nav-pills > li.active > a:focus {
-                            background-color: transparent !important;
-                            border: none !important;
-                            border-bottom: 2.5px solid #38BDF8 !important;
-                            color: #FFFFFF !important;
-                        }
-                        .counter-item.active, a.counter-item.active,
-                        .counter-item:hover, a.counter-item:hover,
-                        .pagination > .active > a, .pagination > .active > span {
-                            background-color: #EB1112 !important;
-                            border-color: #FBBF24 !important;
-                            color: #FFFFFF !important;
-                        }
-                        .counter-item.active *, a.counter-item.active * {
-                            color: #FFFFFF !important;
-                        }
-                        .tc-item:hover, .list-group-item:hover, .table-hover > tbody > tr:hover {
-                            background-color: #172A45 !important;
-                        }
-                        input, textarea, select, .form-control, .search-input, .input-group-addon {
-                            background-color: #15253D !important;
-                            color: #F8FAFC !important;
-                            border-color: #2E4A70 !important;
-                        }
-                        input::placeholder, textarea::placeholder {
-                            color: #8CA5C4 !important;
-                        }
-                        a, .game-title, .promo-game-item a {
-                            color: #60A5FA !important;
-                        }
-                        a[href*="t.me"], a[href*="telegram"], a[href*="t.me"] *, a[href*="telegram"] *,
-                        .promo-cd a:not(.counter-item), .promo-cd a:not(.counter-item) *,
-                        [class*="promo-cd"] a:not(.counter-item), [class*="promo-cd"] a:not(.counter-item) *,
-                        .promo-cd-tg, .promo-cd-tg *, .tg-circle, .tg-circle * {
-                            color: #FFFFFF !important;
-                        }
-                        .promo-game-item {
-                            border-radius: 14px !important;
-                            overflow: hidden !important;
-                            padding: 10px 12px !important;
-                            border: 1px solid #1E3454 !important;
-                            background-color: #101D30 !important;
-                            margin-bottom: 8px !important;
-                        }
-                        h1, h2, h3, h4, .h1, .h2, .h3, .promo-header, .page-header, .text-bold, strong, b {
-                            color: #F8FAFC !important;
-                            background-color: transparent !important;
-                            border-color: #243B5C !important;
-                        }
-                        label, .control-label, .form-group p, .help-block, .auth-form p,
-                        .text-muted, .tc-server, .tc-side, .promo-game-links, small {
-                            color: #CBD5E1 !important;
-                        }
-                        .btn-primary, .btn-info {
-                            background: linear-gradient(135deg, #EB1112 0%, #B91C1C 100%) !important;
-                            border-color: #FBBF24 !important;
-                            color: #FFFFFF !important;
-                        }
-                        .btn-default, a.btn-default, button.btn-default {
-                            background-color: #182B47 !important;
-                            border-color: #2E4A70 !important;
-                            color: #F8FAFC !important;
-                        }
-                        #header form, header form, .navbar-form, .navbar-form .form-group, .navbar-form .input-group {
-                            background: transparent !important;
-                            background-color: transparent !important;
-                            border: none !important;
-                            box-shadow: none !important;
-                        }
-                        #header input, header input, .navbar-form .form-control, .search-input {
-                            background-color: rgba(16, 30, 52, 0.92) !important;
-                            color: #F8FAFC !important;
-                            border: 1px solid #3B5984 !important;
-                            border-radius: 10px !important;
-                            box-shadow: none !important;
-                        }
-                        #header button[type="submit"], header button[type="submit"],
-                        .navbar-form button, .navbar-form .btn {
-                            background: transparent !important;
-                            background-color: transparent !important;
-                            border: none !important;
-                            box-shadow: none !important;
-                            color: #E2E8F0 !important;
-                        }
-                        .navbar-toggle, .navbar-toggle:focus, .navbar-toggle:hover,
-                        #header button.navbar-toggle {
-                            background-color: #15253D !important;
-                            border: 1px solid #3B5984 !important;
-                            border-radius: 8px !important;
-                            color: #FFFFFF !important;
-                        }
-                        .navbar-toggle .icon-bar,
-                        .navbar-toggle span,
-                        .hamburger-inner, .hamburger-inner::before, .hamburger-inner::after {
-                            background-color: #FFFFFF !important;
-                        }
-                        .navbar-toggle svg, .navbar-toggle svg path,
-                        #header button svg, #header button svg path,
-                        header button svg, header button svg path {
-                            fill: #FFFFFF !important;
-                            stroke: #FFFFFF !important;
-                            color: #FFFFFF !important;
-                        }
-                        footer, #footer, .footer {
-                            background-color: #060D16 !important;
-                            border-top: 1px solid #243B5C !important;
-                            color: #9FB4CE !important;
-                        }
-                        .funtop-brand-badge {
-                            display: inline-flex !important;
-                            align-items: center !important;
-                            gap: 7px !important;
-                            font-family: system-ui, -apple-system, sans-serif !important;
-                            font-weight: 800 !important;
-                            font-size: 19px !important;
-                            letter-spacing: -0.3px !important;
-                            color: #FFFFFF !important;
-                            text-decoration: none !important;
-                            line-height: 1 !important;
-                            background: none !important;
-                            background-image: none !important;
-                            width: auto !important;
-                            height: auto !important;
-                            padding: 2px 4px !important;
-                        }
-                        .funtop-brand-f {
-                            display: inline-flex !important;
-                            align-items: center !important;
-                            justify-content: center !important;
-                            width: 24px !important;
-                            height: 24px !important;
-                            border-radius: 7px !important;
-                            background: #EB1112 !important;
-                            color: #FFFFFF !important;
-                            font-weight: 900 !important;
-                            font-size: 15px !important;
-                            box-shadow: 0 0 8px rgba(235, 17, 18, 0.55) !important;
-                        }
-                        .funtop-brand-top {
-                            color: #38BDF8 !important;
-                        }
-                        .funtop-brand-snow {
-                            color: #FBBF24 !important;
-                            font-size: 14px !important;
-                        }
-                    `;
                 }
-                (document.body || document.head || document.documentElement).appendChild(style);
+                style.textContent = `
+                    :root {
+                        color-scheme: dark !important;
+                    }
+                    html, body {
+                        background-color: $bgHex !important;
+                        $bodyBgImageRule
+                        color: #F1F5F9 !important;
+                        min-height: 100vh !important;
+                    }
+                    .wrapper, .content-wrapper, .page-content, .page-content-full,
+                    #content, .content-with-cd, .promo-cd, .promo-games, .promo-games-all,
+                    .promo-game-list, .promo-game-list-header, .promo-games-filter,
+                    .container, .container-fluid, .row, main, section, .bg-light, .bg-white {
+                        background: $outerBgRule !important;
+                        background-color: $outerBgRule !important;
+                        color: #F1F5F9 !important;
+                    }
+                    #header, header, .navbar, .navbar-default, .navbar-header {
+                        background: linear-gradient(90deg, $headerStartHex 0%, $headerMidHex 55%, $bgHex 100%) !important;
+                        border-bottom: none !important;
+                        box-shadow: 0 3px 18px rgba(0, 0, 0, 0.48) !important;
+                    }
+                    .navbar-collapse, .navbar-default .navbar-collapse, .navbar-nav,
+                    .navbar-nav > li, .navbar-nav > li > a,
+                    .navbar-default .navbar-nav > .open > a,
+                    .navbar-default .navbar-nav > .open > a:focus,
+                    .navbar-default .navbar-nav > .open > a:hover,
+                    .dropdown-menu, .dropdown-menu > li, .dropdown-menu > li > a,
+                    .navbar-nav .open .dropdown-menu, .navbar-nav .open .dropdown-menu > li > a {
+                        background-color: $cardBgRule !important;
+                        $backdropRule
+                        border-color: $borderHex !important;
+                        color: #F1F5F9 !important;
+                    }
+                    .dropdown-menu > li > a:hover, .navbar-nav > li > a:hover {
+                        background-color: $panelBgRule !important;
+                        color: #FFFFFF !important;
+                    }
+                    .tc, .tc-item, .offer-list, .panel, .panel-default, .panel-heading, .panel-body,
+                    .card, .well, .modal-content, .modal-header, .modal-body, .modal-footer,
+                    .list-group-item, .chat, .chat-message-list, .chat-form, .promo-game-item,
+                    .table, .table > tbody > tr, .table > tbody > tr > td, .table > thead > tr > th,
+                    .alert, .popover, .tooltip-inner, .breadcrumb {
+                        background-color: $cardBgRule !important;
+                        $backdropRule
+                        border-color: $borderHex !important;
+                        color: #F1F5F9 !important;
+                    }
+                    .profile-header, .user-header, .user-profile-header, .cd-s, .page-header {
+                        background-color: $cardBgRule !important;
+                        $backdropRule
+                        border: 1px solid $borderHex !important;
+                        border-radius: 14px !important;
+                        padding: 12px 14px !important;
+                    }
+                    .nav-tabs {
+                        border-bottom: 1px solid $borderHex !important;
+                    }
+                    .nav-tabs > li > a, .nav-pills > li > a {
+                        background-color: transparent !important;
+                        border: none !important;
+                        border-bottom: 2px solid transparent !important;
+                        color: #CBD5E1 !important;
+                    }
+                    .counter-item, a.counter-item, .counter-list a,
+                    .pagination > li > a, .pagination > li > span {
+                        background-color: $panelBgRule !important;
+                        $backdropRule
+                        border: 1px solid $borderHex !important;
+                        color: #F1F5F9 !important;
+                    }
+                    .counter-item *, a.counter-item * {
+                        color: #F1F5F9 !important;
+                    }
+                    .counter-item .counter-param, a.counter-item .counter-param,
+                    .counter-item .counter-value, a.counter-item .counter-value {
+                        color: #9FB4CE !important;
+                    }
+                    .nav-tabs > li.active > a, .nav-tabs > li.active > a:focus, .nav-tabs > li.active > a:hover,
+                    .nav-pills > li.active > a, .nav-pills > li.active > a:focus {
+                        background-color: transparent !important;
+                        border: none !important;
+                        border-bottom: 2.5px solid $linkHex !important;
+                        color: #FFFFFF !important;
+                    }
+                    .counter-item.active, a.counter-item.active,
+                    .counter-item:hover, a.counter-item:hover,
+                    .pagination > .active > a, .pagination > .active > span {
+                        background-color: $accentHex !important;
+                        border-color: $accentBorderHex !important;
+                        color: #FFFFFF !important;
+                    }
+                    .counter-item.active *, a.counter-item.active * {
+                        color: #FFFFFF !important;
+                    }
+                    .tc-item:hover, .list-group-item:hover, .table-hover > tbody > tr:hover {
+                        background-color: $panelBgRule !important;
+                    }
+                    input, textarea, select, .form-control, .search-input, .input-group-addon {
+                        background-color: $panelHex !important;
+                        color: #F8FAFC !important;
+                        border-color: $borderHex !important;
+                    }
+                    input::placeholder, textarea::placeholder {
+                        color: #94A3B8 !important;
+                    }
+                    a, .game-title, .promo-game-item a {
+                        color: $linkHex !important;
+                    }
+                    a[href*="t.me"], a[href*="telegram"], a[href*="t.me"] *, a[href*="telegram"] *,
+                    .promo-cd a:not(.counter-item), .promo-cd a:not(.counter-item) *,
+                    [class*="promo-cd"] a:not(.counter-item), [class*="promo-cd"] a:not(.counter-item) *,
+                    .promo-cd-tg, .promo-cd-tg *, .tg-circle, .tg-circle * {
+                        color: #FFFFFF !important;
+                    }
+                    .promo-game-item {
+                        border-radius: 14px !important;
+                        overflow: hidden !important;
+                        padding: 10px 12px !important;
+                        border: 1px solid $borderHex !important;
+                        background-color: $cardBgRule !important;
+                        $backdropRule
+                        margin-bottom: 8px !important;
+                    }
+                    h1, h2, h3, h4, .h1, .h2, .h3, .promo-header, .text-bold, strong, b {
+                        color: #F8FAFC !important;
+                        background-color: transparent !important;
+                        border-color: $borderHex !important;
+                    }
+                    label, .control-label, .form-group p, .help-block, .auth-form p,
+                    .text-muted, .tc-server, .tc-side, .promo-game-links, small {
+                        color: #CBD5E1 !important;
+                    }
+                    .btn-primary, .btn-info {
+                        background: linear-gradient(135deg, $accentHex 0%, $headerStartHex 100%) !important;
+                        border-color: $accentBorderHex !important;
+                        color: #FFFFFF !important;
+                    }
+                    .btn-default, a.btn-default, button.btn-default {
+                        background-color: $panelBgRule !important;
+                        border-color: $borderHex !important;
+                        color: #F8FAFC !important;
+                    }
+                    #header form, header form, .navbar-form, .navbar-form .form-group, .navbar-form .input-group {
+                        background: transparent !important;
+                        background-color: transparent !important;
+                        border: none !important;
+                        box-shadow: none !important;
+                    }
+                    #header input, header input, .navbar-form .form-control, .search-input {
+                        background-color: $panelHex !important;
+                        color: #F8FAFC !important;
+                        border: 1px solid $borderHex !important;
+                        border-radius: 10px !important;
+                        box-shadow: none !important;
+                    }
+                    #header button[type="submit"], header button[type="submit"],
+                    .navbar-form button, .navbar-form .btn {
+                        background: transparent !important;
+                        background-color: transparent !important;
+                        border: none !important;
+                        box-shadow: none !important;
+                        color: #E2E8F0 !important;
+                    }
+                    .navbar-toggle, .navbar-toggle:focus, .navbar-toggle:hover,
+                    #header button.navbar-toggle {
+                        background-color: $panelHex !important;
+                        border: 1px solid $borderHex !important;
+                        border-radius: 8px !important;
+                        color: #FFFFFF !important;
+                    }
+                    .navbar-toggle .icon-bar,
+                    .navbar-toggle span,
+                    .hamburger-inner, .hamburger-inner::before, .hamburger-inner::after {
+                        background-color: #FFFFFF !important;
+                    }
+                    .navbar-toggle svg, .navbar-toggle svg path,
+                    #header button svg, #header button svg path,
+                    header button svg, header button svg path {
+                        fill: #FFFFFF !important;
+                        stroke: #FFFFFF !important;
+                        color: #FFFFFF !important;
+                    }
+                    footer, #footer, .footer {
+                        background-color: $cardBgRule !important;
+                        $backdropRule
+                        border-top: 1px solid $borderHex !important;
+                        color: #CBD5E1 !important;
+                    }
+                    .funtop-brand-badge {
+                        display: inline-flex !important;
+                        align-items: center !important;
+                        gap: 7px !important;
+                        font-family: system-ui, -apple-system, sans-serif !important;
+                        font-weight: 800 !important;
+                        font-size: 19px !important;
+                        letter-spacing: -0.3px !important;
+                        color: #FFFFFF !important;
+                        text-decoration: none !important;
+                        line-height: 1 !important;
+                        background: none !important;
+                        background-image: none !important;
+                        width: auto !important;
+                        height: auto !important;
+                        padding: 2px 4px !important;
+                    }
+                    .funtop-brand-f {
+                        display: inline-flex !important;
+                        align-items: center !important;
+                        justify-content: center !important;
+                        width: 24px !important;
+                        height: 24px !important;
+                        border-radius: 7px !important;
+                        background: $accentHex !important;
+                        color: #FFFFFF !important;
+                        font-weight: 900 !important;
+                        font-size: 15px !important;
+                        box-shadow: 0 0 8px rgba(0, 0, 0, 0.45) !important;
+                    }
+                    .funtop-brand-top {
+                        color: $linkHex !important;
+                    }
+                    .funtop-brand-snow {
+                        color: $accentBorderHex !important;
+                        font-size: 14px !important;
+                    }
+                `;
+                if (!style.parentElement) {
+                    (document.body || document.head || document.documentElement).appendChild(style);
+                }
 
                 function replaceBrandLogos() {
                     var candidates = document.querySelectorAll(
                         '.navbar-brand, a.logo, .logo, .header-logo, .navbar-header > a, #header a, header a'
                     );
                     candidates.forEach(function(el) {
-                        if (el.getAttribute('data-funtop-branded') === '1') return;
+                        var snowEl = el.querySelector('.funtop-brand-snow');
+                        if (el.getAttribute('data-funtop-branded') === '1') {
+                            if (snowEl) snowEl.textContent = '$brandIcon';
+                            return;
+                        }
                         if (el.closest('.dropdown-menu')) return;
                         var rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
                         if (rect && rect.top > 120) return;
@@ -519,7 +778,7 @@ private fun applyFunTopNewYearBranding(webView: WebView) {
 
                         if (isBrand) {
                             el.setAttribute('data-funtop-branded', '1');
-                            el.innerHTML = '<span class="funtop-brand-badge"><span class="funtop-brand-f">F</span><span>Fun<span class="funtop-brand-top">Top</span></span><span class="funtop-brand-snow">❄️</span></span>';
+                            el.innerHTML = '<span class="funtop-brand-badge"><span class="funtop-brand-f">F</span><span>Fun<span class="funtop-brand-top">Top</span></span><span class="funtop-brand-snow">$brandIcon</span></span>';
                         }
                     });
                 }
@@ -529,9 +788,16 @@ private fun applyFunTopNewYearBranding(webView: WebView) {
                     for (var i = 0; i < nodes.length; i++) {
                         var el = nodes[i];
                         var cls = (el.className || '').toString().toLowerCase();
-                        if (cls.indexOf('funtop-brand') !== -1 || cls.indexOf('btn-primary') !== -1 || cls.indexOf('btn-info') !== -1 || cls.indexOf('btn-success') !== -1 || cls.indexOf('btn-danger') !== -1 || cls.indexOf('badge') !== -1 || cls.indexOf('icon-bar') !== -1 || cls.indexOf('hamburger') !== -1) continue;
+                        if (cls.indexOf('funtop-') !== -1 || cls.indexOf('btn-primary') !== -1 || cls.indexOf('btn-info') !== -1 || cls.indexOf('btn-success') !== -1 || cls.indexOf('btn-danger') !== -1 || cls.indexOf('badge') !== -1 || cls.indexOf('icon-bar') !== -1 || cls.indexOf('hamburger') !== -1) continue;
                         if (el.closest('button, .navbar-toggle, a[href*="t.me"], a[href*="telegram"], .promo-cd-tg, .tg-circle')) continue;
                         if (el.closest('header, #header, .navbar') && !el.closest('.navbar-collapse, .dropdown-menu')) continue;
+                        var existingSurface = el.getAttribute('data-funtop-surface');
+                        if (existingSurface === 'panel') {
+                            el.style.setProperty('background-color', '$cardBgRule', 'important');
+                            el.style.setProperty('border-color', '$borderHex', 'important');
+                        } else if (existingSurface === 'bg') {
+                            el.style.setProperty('background-color', '$outerBgRule', 'important');
+                        }
                         var cs = window.getComputedStyle(el);
                         if (!cs) continue;
                         var bg = cs.backgroundColor;
@@ -544,10 +810,11 @@ private fun applyFunTopNewYearBranding(webView: WebView) {
                                 var a = nums.length >= 4 ? parseFloat(nums[3]) : 1;
                                 if (a > 0.2 && r > 175 && g > 175 && b > 175) {
                                     var isPanel = el.tagName === 'A' || cls.indexOf('counter') !== -1 || cls.indexOf('btn') !== -1 || cls.indexOf('menu') !== -1 || cls.indexOf('collapse') !== -1 || cls.indexOf('panel') !== -1 || cls.indexOf('modal') !== -1 || cls.indexOf('tc') !== -1 || cls.indexOf('card') !== -1;
-                                    el.style.setProperty('background-color', isPanel ? '#132238' : '#09121E', 'important');
+                                    el.setAttribute('data-funtop-surface', isPanel ? 'panel' : 'bg');
+                                    el.style.setProperty('background-color', isPanel ? '$cardBgRule' : '$outerBgRule', 'important');
                                     if (el.tagName === 'A' || cls.indexOf('counter') !== -1) {
                                         el.style.setProperty('color', '#F1F5F9', 'important');
-                                        el.style.setProperty('border-color', '#2A4365', 'important');
+                                        el.style.setProperty('border-color', '$borderHex', 'important');
                                     }
                                 }
                             }
@@ -560,6 +827,7 @@ private fun applyFunTopNewYearBranding(webView: WebView) {
                                 var cg = parseInt(cnums[1], 10);
                                 var cb = parseInt(cnums[2], 10);
                                 if (cr < 145 && cg < 145 && cb < 145) {
+                                    el.setAttribute('data-funtop-fg', '1');
                                     el.style.setProperty('color', '#E2E8F0', 'important');
                                 }
                             }
@@ -597,3 +865,4 @@ private fun applyFunTopNewYearBranding(webView: WebView) {
     """.trimIndent()
     webView.evaluateJavascript(js, null)
 }
+

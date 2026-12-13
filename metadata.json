@@ -1,6 +1,6 @@
 {
   "name": "FunTop",
-  "description": "Клиент для funpay.com со встроенным мини-браузером для ссылок на оплату и навигацией кнопкой Назад.",
+  "description": "Клиент для funpay.com v1.1 со встроенным мини-браузером для ссылок на оплату, темами Lite Bot и плагинами Cardinal.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

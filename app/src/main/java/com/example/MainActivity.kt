@@ -7,6 +7,9 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.FunPayMainScreen
 import com.example.ui.FunPayViewModel
 import com.example.ui.theme.FunTopNewYearTheme
@@ -23,7 +26,24 @@ class MainActivity : ComponentActivity() {
         )
         handleIncomingIntent(intent)
         setContent {
-            FunTopNewYearTheme {
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val isLight = uiState.liteBotConfig.selectedTheme.isLight &&
+                uiState.liteBotConfig.customBackgroundDataUri.isBlank()
+            LaunchedEffect(isLight) {
+                enableEdgeToEdge(
+                    statusBarStyle = if (isLight) {
+                        SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    },
+                    navigationBarStyle = if (isLight) {
+                        SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    }
+                )
+            }
+            FunTopNewYearTheme(liteTheme = uiState.liteBotConfig.selectedTheme) {
                 FunPayMainScreen(viewModel = viewModel)
             }
         }

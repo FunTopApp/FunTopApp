@@ -1,10 +1,13 @@
 package com.example.ui
 
+import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.webkit.ValueCallback
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -51,15 +54,27 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.data.CardinalPluginsRepository
 import com.example.data.MiniBrowserMode
 import com.example.data.UrlUtils
+import com.example.notifications.FunPayNotificationHelper
+import com.example.ui.components.CardinalJsEngine
+import com.example.ui.components.CardinalPluginsSheet
 import com.example.ui.components.DiscordMiniBrowserOverlay
+import com.example.ui.components.FunTopJsBridge
 import com.example.ui.components.LinkActionBottomSheet
+import com.example.ui.components.LiteBotJsEngine
+import com.example.ui.components.LiteBotSheet
 import com.example.ui.components.NewYearSnowfallOverlay
 import com.example.ui.components.WebViewCallbacks
 import com.example.ui.components.applyDesktopModeIfNeeded
+import com.example.ui.components.applyFunTopThemeCss
 import com.example.ui.components.createConfiguredWebView
 import kotlinx.coroutines.launch
 
@@ -77,6 +92,46 @@ fun FunPayMainScreen(
     val miniWebViewPool = remember { mutableStateMapOf<String, WebView>() }
     var pendingFileCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
     var longPressLinkUrl by remember { mutableStateOf<String?>(null) }
+
+    var hasNotifPermission by remember {
+        mutableStateOf(FunPayNotificationHelper.hasPermission(context))
+    }
+    var pendingEnableAndroidPush by remember { mutableStateOf(false) }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val grantedNow = FunPayNotificationHelper.hasPermission(context)
+                hasNotifPermission = grantedNow
+                if (grantedNow) {
+                    viewModel.setAndroidPushError(null)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val grantedNow = granted && FunPayNotificationHelper.hasPermission(context)
+        hasNotifPermission = grantedNow
+        if (pendingEnableAndroidPush) {
+            pendingEnableAndroidPush = false
+            if (grantedNow) {
+                FunPayNotificationHelper.ensureChannel(context)
+                viewModel.setAndroidPushError(null)
+                viewModel.toggleCardinalPlugin(CardinalPluginsRepository.PLUGIN_ANDROID_PUSH_SYSTEM, true)
+            } else {
+                val errText = "ошибка: не выдано разрешения"
+                viewModel.toggleCardinalPlugin(CardinalPluginsRepository.PLUGIN_ANDROID_PUSH_SYSTEM, false)
+                viewModel.setAndroidPushError(errText)
+                viewModel.appendCardinalLog("AndroidPushSystem", "ERROR", errText)
+            }
+        }
+    }
 
     // Zero-permission SAF file chooser for FunPay chat screenshots
     val fileChooserLauncher = rememberLauncherForActivityResult(
@@ -119,6 +174,7 @@ fun FunPayMainScreen(
                 is MainWebCommand.StopLoading -> wv.stopLoading()
                 is MainWebCommand.GoBack -> if (wv.canGoBack()) wv.goBack()
                 is MainWebCommand.GoForward -> if (wv.canGoForward()) wv.goForward()
+                is MainWebCommand.EvaluateJs -> wv.evaluateJavascript(command.script, null)
             }
         }
     }
@@ -127,10 +183,68 @@ fun FunPayMainScreen(
         scope.launch { snackbarHostState.showSnackbar(msg) }
     }
 
+    val currentCardinalConfig by rememberUpdatedState(uiState.cardinalConfig)
+    val currentLiteBotConfig by rememberUpdatedState(uiState.liteBotConfig)
+
+    // Re-apply Cardinal plugins script immediately whenever settings change
+    LaunchedEffect(uiState.cardinalConfig, mainWebView) {
+        val wv = mainWebView ?: return@LaunchedEffect
+        if (UrlUtils.isFunPayHost(wv.url)) {
+            wv.evaluateJavascript(
+                CardinalJsEngine.buildMenuAndPluginsScript(uiState.cardinalConfig),
+                null
+            )
+        }
+    }
+
+    // Re-apply Lite Bot theme & features immediately whenever Lite Bot config changes
+    LaunchedEffect(uiState.liteBotConfig, mainWebView) {
+        val wv = mainWebView ?: return@LaunchedEffect
+        if (UrlUtils.isFunPayHost(wv.url)) {
+            applyFunTopThemeCss(wv, uiState.liteBotConfig)
+            wv.evaluateJavascript(
+                LiteBotJsEngine.buildLiteBotScript(uiState.liteBotConfig),
+                null
+            )
+        }
+    }
+
     val copyToClipboard: (String) -> Unit = { url ->
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText("URL", url))
         showToast(context.getString(R.string.link_copied))
+    }
+
+    val funTopJsBridge = remember(viewModel) {
+        FunTopJsBridge(
+            webViewRef = { mainWebView },
+            onOpenPlugins = { viewModel.setShowPluginsSheet(true) },
+            onOpenLiteBot = { viewModel.setShowLiteBotSheet(true) },
+            onCardinalLog = viewModel::appendCardinalLog,
+            onPluginActionStat = viewModel::recordCardinalStat,
+            onAutoDeliveryConsumed = viewModel::consumeAutoDelivery,
+            onLiteBotOrdersScanned = viewModel::onLiteBotOrdersScanned,
+            onCopyToClipboard = copyToClipboard,
+            onShowToast = showToast,
+            onSiteNotification = { title, body, targetUrl, dedupKey ->
+                val isPushEnabled = currentCardinalConfig.plugins.firstOrNull {
+                    it.id == CardinalPluginsRepository.PLUGIN_ANDROID_PUSH_SYSTEM
+                }?.enabled == true
+                if (isPushEnabled) {
+                    val sent = FunPayNotificationHelper.showSiteNotification(
+                        context = context,
+                        title = title,
+                        body = body,
+                        targetUrl = targetUrl,
+                        dedupKey = dedupKey
+                    )
+                    if (sent) {
+                        viewModel.recordCardinalStat(CardinalPluginsRepository.PLUGIN_ANDROID_PUSH_SYSTEM)
+                        viewModel.appendCardinalLog("AndroidPushSystem", "SUCCESS", "$title: $body")
+                    }
+                }
+            }
+        )
     }
 
     val shareLink: (String) -> Unit = { url ->
@@ -158,12 +272,16 @@ fun FunPayMainScreen(
 
     BackHandler(
         enabled = longPressLinkUrl != null ||
+            uiState.showPluginsSheet ||
+            uiState.showLiteBotSheet ||
             isMiniBrowserOpen ||
             uiState.mainCanGoBack ||
             (mainWebView?.canGoBack() == true)
     ) {
         when {
             longPressLinkUrl != null -> longPressLinkUrl = null
+            uiState.showPluginsSheet -> viewModel.setShowPluginsSheet(false)
+            uiState.showLiteBotSheet -> viewModel.setShowLiteBotSheet(false)
             isMiniBrowserOpen -> {
                 val activeTabId = uiState.activeMiniTab?.id
                 val activeMiniWebView = activeTabId?.let { miniWebViewPool[it] }
@@ -244,7 +362,10 @@ fun FunPayMainScreen(
                                         onFileChooserRequest = requestFileChooser,
                                         onLongPressLink = { url -> longPressLinkUrl = url }
                                     )
-                                }
+                                },
+                                jsBridge = funTopJsBridge,
+                                cardinalConfigProvider = { currentCardinalConfig },
+                                liteBotConfigProvider = { currentLiteBotConfig }
                             ).also { wv -> mainWebView = wv }
                         },
                         update = { wv ->
@@ -265,10 +386,12 @@ fun FunPayMainScreen(
                 }
             }
 
-            // Touch-transparent New Year snowfall atmosphere
-            NewYearSnowfallOverlay(
-                modifier = Modifier.fillMaxSize()
-            )
+            // Touch-transparent New Year snowfall atmosphere (controlled by Lite Bot theme settings)
+            if (uiState.liteBotConfig.snowfallEnabled) {
+                NewYearSnowfallOverlay(
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
 
             // Built-in Discord-Style Mini Browser for Payment Links & External URLs
             DiscordMiniBrowserOverlay(
@@ -329,6 +452,120 @@ fun FunPayMainScreen(
                     },
                     onCopyLink = copyToClipboard,
                     onOpenExternal = openExternalBrowser
+                )
+            }
+
+            // Cardinal Plugins Manager (opened from FunPay hamburger menu alongside Login / Help)
+            if (uiState.showPluginsSheet) {
+                CardinalPluginsSheet(
+                    config = uiState.cardinalConfig,
+                    hasNotificationPermission = hasNotifPermission,
+                    androidPushError = uiState.androidPushError,
+                    onTestAndroidPush = {
+                        val sent = FunPayNotificationHelper.showSiteNotification(
+                            context = context,
+                            title = "AndroidPushSystem",
+                            body = "Уведомления FunPay подключены и работают!",
+                            targetUrl = UrlUtils.FUNPAY_HOME_URL,
+                            dedupKey = "test_push_${System.currentTimeMillis()}"
+                        )
+                        if (sent) {
+                            viewModel.recordCardinalStat(CardinalPluginsRepository.PLUGIN_ANDROID_PUSH_SYSTEM)
+                            showToast("Тестовое уведомление отправлено")
+                        } else {
+                            val errText = "ошибка: не выдано разрешения"
+                            viewModel.setAndroidPushError(errText)
+                            showToast(errText)
+                        }
+                    },
+                    onDismiss = { viewModel.setShowPluginsSheet(false) },
+                    onOpenNotificationSettings = {
+                        FunPayNotificationHelper.openNotificationSettings(context)
+                    },
+                    onTogglePlugin = { pluginId, enabled ->
+                        if (pluginId == CardinalPluginsRepository.PLUGIN_ANDROID_PUSH_SYSTEM) {
+                            if (!enabled) {
+                                pendingEnableAndroidPush = false
+                                viewModel.setAndroidPushError(null)
+                                viewModel.toggleCardinalPlugin(pluginId, false)
+                            } else {
+                                // Optimistically flip switch to ON
+                                viewModel.toggleCardinalPlugin(pluginId, true)
+                                val grantedNow = FunPayNotificationHelper.hasPermission(context)
+                                hasNotifPermission = grantedNow
+                                if (grantedNow) {
+                                    FunPayNotificationHelper.ensureChannel(context)
+                                    viewModel.setAndroidPushError(null)
+                                    showToast("AndroidPushSystem включён")
+                                    viewModel.appendCardinalLog("AndroidPushSystem", "SUCCESS", "Уведомления включены")
+                                } else if (
+                                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                    ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.POST_NOTIFICATIONS
+                                    ) != PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    pendingEnableAndroidPush = true
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    // Permission not granted / disabled in settings -> Roll back switch to OFF
+                                    viewModel.toggleCardinalPlugin(pluginId, false)
+                                    val errText = "ошибка: не выдано разрешения"
+                                    viewModel.setAndroidPushError(errText)
+                                    viewModel.appendCardinalLog("AndroidPushSystem", "ERROR", errText)
+                                    showToast(errText)
+                                }
+                            }
+                        } else {
+                            viewModel.toggleCardinalPlugin(pluginId, enabled)
+                        }
+                    },
+                    onUpdateInterval = viewModel::updateCardinalInterval,
+                    onTriggerAutoRaiseNow = viewModel::triggerAutoRaiseNow,
+                    onAddAutoResponse = viewModel::addAutoResponseRule,
+                    onRemoveAutoResponse = viewModel::removeAutoResponseRule,
+                    onAddAutoDelivery = viewModel::addAutoDeliveryLot,
+                    onRemoveAutoDelivery = viewModel::removeAutoDeliveryLot,
+                    onAddChatMacro = viewModel::addChatMacro,
+                    onRemoveChatMacro = viewModel::removeChatMacro,
+                    onSetCommissionPercent = viewModel::setCommissionPercent,
+                    onImportPluginBundle = viewModel::importCardinalBundle,
+                    onDeleteCustomPlugin = viewModel::removeCustomPlugin,
+                    onClearLogs = viewModel::clearCardinalLogs,
+                    onShowMessage = showToast
+                )
+            }
+
+            // FunPay Lite Bot Extension Panel (complete themes, lot visuals, chat & Excel reports)
+            if (uiState.showLiteBotSheet) {
+                LiteBotSheet(
+                    config = uiState.liteBotConfig,
+                    onDismiss = { viewModel.setShowLiteBotSheet(false) },
+                    onSelectTheme = viewModel::selectLiteBotTheme,
+                    onSetSnowfall = viewModel::setLiteBotSnowfall,
+                    onSetHideBalance = viewModel::setLiteBotHideBalance,
+                    onSetHighlightOwnLots = viewModel::setLiteBotHighlightOwnLots,
+                    onSetShowRealPrices = viewModel::setLiteBotShowRealPrices,
+                    onSetCopyOrderId = viewModel::setLiteBotCopyOrderId,
+                    onSetEmojiBar = viewModel::setLiteBotEmojiBar,
+                    onSetWelcomeMessage = viewModel::setLiteBotWelcomeMessage,
+                    onSetAfterConfirmReply = viewModel::setLiteBotAfterConfirmReply,
+                    onSetReviewAutoReply = viewModel::setLiteBotReviewAutoReply,
+                    onSetCommissionPercent = viewModel::setLiteBotCommissionPercent,
+                    onSetNicknameEffect = viewModel::setLiteBotNicknameEffect,
+                    onSetBackgroundDim = viewModel::setLiteBotBackgroundDim,
+                    onPickCustomWallpaper = { uri ->
+                        viewModel.setLiteBotCustomWallpaper(uri) { ok ->
+                            showToast(if (ok) "Свой фон установлен" else "Не удалось загрузить картинку")
+                        }
+                    },
+                    onClearCustomWallpaper = {
+                        viewModel.clearLiteBotCustomWallpaper()
+                        showToast("Свой фон удалён")
+                    },
+                    onNavigateMainUrl = viewModel::loadMainUrl,
+                    onClearScannedOrders = viewModel::clearLiteBotScannedOrders,
+                    onShowMessage = showToast
                 )
             }
         }

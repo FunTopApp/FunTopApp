@@ -1,15 +1,28 @@
 package com.example.ui
 
 import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AppSettings
 import com.example.data.BookmarkItem
+import com.example.data.CardinalConfigState
+import com.example.data.CardinalPlugin
+import com.example.data.CardinalPluginsRepository
 import com.example.data.FunPayPreferencesRepository
 import com.example.data.FunPaySection
+import com.example.data.LiteBotConfigState
+import com.example.data.LiteBotOrderRecord
+import com.example.data.LiteBotRepository
+import com.example.data.LiteBotTheme
 import com.example.data.MiniBrowserMode
 import com.example.data.MiniTabState
+import com.example.data.NicknameEffect
+import com.example.data.ParsedCardinalBundle
 import com.example.data.UrlUtils
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -19,6 +32,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import java.io.ByteArrayOutputStream
 import java.util.UUID
 
 sealed interface MainWebCommand {
@@ -27,6 +42,7 @@ sealed interface MainWebCommand {
     data object StopLoading : MainWebCommand
     data object GoBack : MainWebCommand
     data object GoForward : MainWebCommand
+    data class EvaluateJs(val script: String) : MainWebCommand
 }
 
 sealed interface MiniWebCommand {
@@ -54,6 +70,11 @@ data class MainUiState(
     val bookmarks: List<BookmarkItem> = emptyList(),
     val showHubSheet: Boolean = false,
     val showSettingsSheet: Boolean = false,
+    val showPluginsSheet: Boolean = false,
+    val showLiteBotSheet: Boolean = false,
+    val cardinalConfig: CardinalConfigState = CardinalPluginsRepository.defaultConfigState(),
+    val androidPushError: String? = null,
+    val liteBotConfig: LiteBotConfigState = LiteBotConfigState(),
     val isInitialUrlLoaded: Boolean = false
 ) {
     val activeMiniTab: MiniTabState?
@@ -63,6 +84,8 @@ data class MainUiState(
 class FunPayViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = FunPayPreferencesRepository(application.applicationContext)
+    private val cardinalRepository = CardinalPluginsRepository(application.applicationContext)
+    private val liteBotRepository = LiteBotRepository(application.applicationContext)
 
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
@@ -96,6 +119,16 @@ class FunPayViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             repository.bookmarksFlow.collect { bookmarks ->
                 _uiState.update { it.copy(bookmarks = bookmarks) }
+            }
+        }
+        viewModelScope.launch {
+            cardinalRepository.configFlow.collect { cardinalConfig ->
+                _uiState.update { it.copy(cardinalConfig = cardinalConfig) }
+            }
+        }
+        viewModelScope.launch {
+            liteBotRepository.configFlow.collect { liteBotConfig ->
+                _uiState.update { it.copy(liteBotConfig = liteBotConfig) }
             }
         }
     }
@@ -545,5 +578,257 @@ class FunPayViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setShowBottomNav(enabled: Boolean) {
         viewModelScope.launch { repository.setShowBottomNav(enabled) }
+    }
+
+    // --- Cardinal Plugins Management ---
+
+    fun setShowPluginsSheet(show: Boolean) {
+        _uiState.update { it.copy(showPluginsSheet = show) }
+    }
+
+    fun setAndroidPushError(error: String?) {
+        _uiState.update { it.copy(androidPushError = error) }
+    }
+
+    fun toggleCardinalPlugin(pluginId: String, enabled: Boolean) {
+        val pluginName = _uiState.value.cardinalConfig.plugins
+            .firstOrNull { it.id == pluginId }?.name ?: pluginId
+        viewModelScope.launch {
+            cardinalRepository.togglePlugin(pluginId, enabled)
+            cardinalRepository.appendLog(
+                pluginName,
+                "INFO",
+                if (enabled) "Плагин включён" else "Плагин выключен"
+            )
+        }
+    }
+
+    fun updateCardinalInterval(pluginId: String, seconds: Int) {
+        viewModelScope.launch {
+            cardinalRepository.updatePluginInterval(pluginId, seconds)
+        }
+    }
+
+    fun triggerAutoRaiseNow() {
+        _mainCommands.tryEmit(
+            MainWebCommand.EvaluateJs("if (window.__funTopRunAutoRaiseNow) { window.__funTopRunAutoRaiseNow(true); }")
+        )
+    }
+
+    fun addAutoResponseRule(trigger: String, reply: String) {
+        viewModelScope.launch {
+            cardinalRepository.addAutoResponseRule(trigger, reply)
+            cardinalRepository.appendLog("Автоответчик", "INFO", "Добавлено правило: $trigger")
+        }
+    }
+
+    fun removeAutoResponseRule(ruleId: String) {
+        viewModelScope.launch { cardinalRepository.removeAutoResponseRule(ruleId) }
+    }
+
+    fun addAutoDeliveryLot(keyword: String, rawItems: String) {
+        viewModelScope.launch {
+            cardinalRepository.addOrUpdateAutoDeliveryLot(keyword, rawItems)
+            cardinalRepository.appendLog("Автовыдача", "INFO", "Обновлена база по ключу «$keyword»")
+        }
+    }
+
+    fun removeAutoDeliveryLot(lotId: String) {
+        viewModelScope.launch { cardinalRepository.removeAutoDeliveryLot(lotId) }
+    }
+
+    fun consumeAutoDelivery(lotKeyword: String, deliveredLine: String) {
+        viewModelScope.launch {
+            cardinalRepository.consumeAutoDeliveryItem(lotKeyword, deliveredLine)
+        }
+    }
+
+    fun addChatMacro(label: String, message: String) {
+        viewModelScope.launch { cardinalRepository.addChatMacro(label, message) }
+    }
+
+    fun removeChatMacro(macroId: String) {
+        viewModelScope.launch { cardinalRepository.removeChatMacro(macroId) }
+    }
+
+    fun setCommissionPercent(percent: Double) {
+        viewModelScope.launch { cardinalRepository.setCommissionPercent(percent) }
+    }
+
+    fun updateCustomPluginJs(pluginId: String, jsCode: String) {
+        viewModelScope.launch {
+            cardinalRepository.updateCustomPluginJs(pluginId, jsCode)
+            cardinalRepository.appendLog("JS Плагин", "INFO", "Код плагина обновлён")
+        }
+    }
+
+    fun importCardinalBundle(bundle: ParsedCardinalBundle) {
+        viewModelScope.launch {
+            cardinalRepository.addCustomPlugin(bundle.plugin)
+            val existingTriggers = _uiState.value.cardinalConfig.autoResponseRules
+                .map { it.trigger.trim().lowercase() }
+                .toMutableSet()
+            var addedRules = 0
+            bundle.extractedRules.forEach { rule ->
+                val norm = rule.trigger.trim().lowercase()
+                if (norm.isNotBlank() && existingTriggers.add(norm)) {
+                    cardinalRepository.addAutoResponseRule(rule.trigger, rule.reply)
+                    addedRules++
+                }
+            }
+            val msg = if (addedRules > 0) {
+                "Плагин автоматически встроен (+$addedRules правил в автоответчик)"
+            } else {
+                "Плагин установлен и автоматически встроен"
+            }
+            cardinalRepository.appendLog(bundle.plugin.name, "SUCCESS", msg)
+        }
+    }
+
+    fun removeCustomPlugin(pluginId: String) {
+        viewModelScope.launch { cardinalRepository.removeCustomPlugin(pluginId) }
+    }
+
+    fun appendCardinalLog(pluginName: String, level: String, message: String) {
+        viewModelScope.launch { cardinalRepository.appendLog(pluginName, level, message) }
+    }
+
+    fun recordCardinalStat(pluginId: String) {
+        viewModelScope.launch { cardinalRepository.incrementPluginStat(pluginId) }
+    }
+
+    fun clearCardinalLogs() {
+        viewModelScope.launch { cardinalRepository.clearLogs() }
+    }
+
+    // --- FunPay Lite Bot Management ---
+
+    fun setShowLiteBotSheet(show: Boolean) {
+        _uiState.update { it.copy(showLiteBotSheet = show) }
+    }
+
+    fun selectLiteBotTheme(theme: LiteBotTheme) {
+        viewModelScope.launch {
+            liteBotRepository.selectTheme(theme)
+            cardinalRepository.appendLog("Lite Bot", "INFO", "Выбрана тема: ${theme.title}")
+        }
+    }
+
+    fun setLiteBotSnowfall(enabled: Boolean) {
+        viewModelScope.launch { liteBotRepository.setSnowfallEnabled(enabled) }
+    }
+
+    fun setLiteBotHideBalance(enabled: Boolean) {
+        viewModelScope.launch { liteBotRepository.setHideBalance(enabled) }
+    }
+
+    fun setLiteBotHighlightOwnLots(enabled: Boolean) {
+        viewModelScope.launch { liteBotRepository.setHighlightOwnLots(enabled) }
+    }
+
+    fun setLiteBotShowRealPrices(enabled: Boolean) {
+        viewModelScope.launch { liteBotRepository.setShowRealPrices(enabled) }
+    }
+
+    fun setLiteBotCopyOrderId(enabled: Boolean) {
+        viewModelScope.launch { liteBotRepository.setCopyOrderId(enabled) }
+    }
+
+    fun setLiteBotEmojiBar(enabled: Boolean) {
+        viewModelScope.launch { liteBotRepository.setEmojiBar(enabled) }
+    }
+
+    fun setLiteBotWelcomeMessage(enabled: Boolean, text: String?) {
+        viewModelScope.launch { liteBotRepository.setWelcomeMessage(enabled, text) }
+    }
+
+    fun setLiteBotAfterConfirmReply(enabled: Boolean, text: String?) {
+        viewModelScope.launch { liteBotRepository.setAfterConfirmReply(enabled, text) }
+    }
+
+    fun setLiteBotReviewAutoReply(enabled: Boolean, text: String?) {
+        viewModelScope.launch { liteBotRepository.setReviewAutoReply(enabled, text) }
+    }
+
+    fun setLiteBotCommissionPercent(percent: Double) {
+        viewModelScope.launch { liteBotRepository.setCommissionPercent(percent) }
+    }
+
+    fun setLiteBotNicknameEffect(effect: NicknameEffect) {
+        viewModelScope.launch { liteBotRepository.setNicknameEffect(effect) }
+    }
+
+    fun setLiteBotBackgroundDim(percent: Int) {
+        viewModelScope.launch { liteBotRepository.setBackgroundDimPercent(percent) }
+    }
+
+    fun setLiteBotCustomWallpaper(uri: Uri, onComplete: (Boolean) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val saved = runCatching {
+                val resolver = getApplication<Application>().contentResolver
+                val rawBytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: return@runCatching false
+                val decoded = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size) ?: return@runCatching false
+                val maxSide = 1280
+                val scale = minOf(1f, maxSide.toFloat() / maxOf(decoded.width, decoded.height).coerceAtLeast(1))
+                val scaled = if (scale < 0.99f) {
+                    Bitmap.createScaledBitmap(
+                        decoded,
+                        (decoded.width * scale).toInt().coerceAtLeast(1),
+                        (decoded.height * scale).toInt().coerceAtLeast(1),
+                        true
+                    )
+                } else {
+                    decoded
+                }
+                val out = ByteArrayOutputStream()
+                scaled.compress(Bitmap.CompressFormat.JPEG, 82, out)
+                if (scaled !== decoded) scaled.recycle()
+                decoded.recycle()
+                liteBotRepository.saveCustomWallpaperBytes(out.toByteArray())
+                true
+            }.getOrDefault(false)
+            launch(Dispatchers.Main) {
+                onComplete(saved)
+            }
+        }
+    }
+
+    fun clearLiteBotCustomWallpaper() {
+        viewModelScope.launch { liteBotRepository.clearCustomWallpaper() }
+    }
+
+    fun onLiteBotOrdersScanned(rawJson: String) {
+        viewModelScope.launch {
+            val parsed = runCatching {
+                val arr = JSONArray(rawJson)
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        val o = arr.getJSONObject(i)
+                        val orderId = o.optString("orderId", "").trim()
+                        if (orderId.isNotBlank()) {
+                            add(
+                                LiteBotOrderRecord(
+                                    orderId = orderId,
+                                    title = o.optString("title", ""),
+                                    counterparty = o.optString("counterparty", ""),
+                                    amountText = o.optString("amountText", ""),
+                                    amountNumeric = o.optDouble("amountNumeric", 0.0),
+                                    status = o.optString("status", ""),
+                                    dateText = o.optString("dateText", ""),
+                                    isSale = o.optBoolean("isSale", true)
+                                )
+                            )
+                        }
+                    }
+                }
+            }.getOrDefault(emptyList())
+            if (parsed.isNotEmpty()) {
+                liteBotRepository.mergeScannedOrders(parsed)
+            }
+        }
+    }
+
+    fun clearLiteBotScannedOrders() {
+        viewModelScope.launch { liteBotRepository.clearScannedOrders() }
     }
 }

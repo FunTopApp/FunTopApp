@@ -38,21 +38,37 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
-      - name: Prepare FunTop.apk
-        run: cp app/build/outputs/apk/debug/app-debug.apk FunTop.apk
+      - name: Prepare versioned APK
+        run: |
+          VERSION=$(grep 'versionName = ' app/build.gradle.kts | head -n1 | sed -E 's/.*versionName = "([^"]+)".*/\1/')
+          [ -z "$VERSION" ] && VERSION="1.1"
+          echo "APP_VERSION=$VERSION" >> $GITHUB_ENV
+          cp app/build/outputs/apk/debug/app-debug.apk "FunTop-v${VERSION}.apk"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FunTop-apk
-          path: FunTop.apk
+          name: FunTop-v${{ env.APP_VERSION }}-apk
+          path: FunTop-v*.apk
 
       - name: Publish APK to GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view latest >/dev/null 2>&1; then
-            gh release upload latest FunTop.apk --clobber
+          TAG="v${APP_VERSION}"
+          RELEASE_TITLE="FunTop v${APP_VERSION}"
+          RELEASE_NOTES="Релиз FunTop v${APP_VERSION}:
+          • Плагин AndroidPushSystem v1.1 (пересылка уведомлений с FunPay в шторку Android)
+          • Темы FunPay Lite Bot (Firewatch, Red Moon, Новогодняя, Cyber Frost, Тёмная, Светлая)
+          • Свой фон из галереи и эффект жидкого стекла
+          • Плагины Cardinal (автоподнятие, вечный онлайн, автоответчик, калькулятор комиссии)
+          • Встроенный Discord-стиль мини-браузер для оплат и внешних ссылок"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "FunTop-v${APP_VERSION}.apk" --clobber
           else
-            gh release create latest FunTop.apk --title "FunTop APK" --notes "Готовый APK файл приложения FunTop" --latest
+            gh release create "$TAG" "FunTop-v${APP_VERSION}.apk" \
+              --title "$RELEASE_TITLE" \
+              --notes "$RELEASE_NOTES" \
+              --latest
           fi
