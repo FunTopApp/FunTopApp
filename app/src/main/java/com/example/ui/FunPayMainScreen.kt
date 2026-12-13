@@ -28,7 +28,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -62,7 +61,6 @@ import com.example.ui.components.NewYearSnowfallOverlay
 import com.example.ui.components.WebViewCallbacks
 import com.example.ui.components.applyDesktopModeIfNeeded
 import com.example.ui.components.createConfiguredWebView
-import com.example.ui.theme.FestiveGold
 import kotlinx.coroutines.launch
 
 @Composable
@@ -257,18 +255,6 @@ fun FunPayMainScreen(
                                 defaultMobileUa = defaultMobileUa
                             )
                         }
-                    )
-                }
-
-                if (uiState.mainIsLoading) {
-                    LinearProgressIndicator(
-                        progress = { (uiState.mainProgress.coerceIn(5, 100)) / 100f },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(2.5.dp)
-                            .align(Alignment.TopCenter),
-                        color = FestiveGold,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
                     )
                 }
 

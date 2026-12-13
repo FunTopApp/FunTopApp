@@ -287,7 +287,7 @@ private fun applyFunTopNewYearBranding(webView: WebView) {
                         }
                         #header, header, .navbar, .navbar-default, .navbar-header {
                             background: linear-gradient(90deg, #3D0A10 0%, #0F1D32 55%, #09121E 100%) !important;
-                            border-bottom: 2px solid #FBBF24 !important;
+                            border-bottom: none !important;
                             box-shadow: 0 3px 16px rgba(0, 0, 0, 0.45) !important;
                         }
                         .navbar-collapse, .navbar-default .navbar-collapse, .navbar-nav,
@@ -309,10 +309,34 @@ private fun applyFunTopNewYearBranding(webView: WebView) {
                         .card, .well, .modal-content, .modal-header, .modal-body, .modal-footer,
                         .list-group-item, .chat, .chat-message-list, .chat-form, .promo-game-item,
                         .table, .table > tbody > tr, .table > tbody > tr > td, .table > thead > tr > th,
-                        .alert, .popover, .tooltip-inner {
+                        .alert, .popover, .tooltip-inner, .breadcrumb, .nav-tabs > li > a, .nav-pills > li > a {
                             background-color: #101D30 !important;
                             border-color: #243B5C !important;
                             color: #F1F5F9 !important;
+                        }
+                        .counter-item, a.counter-item, .counter-list a,
+                        .pagination > li > a, .pagination > li > span {
+                            background-color: #132238 !important;
+                            border: 1px solid #2A4365 !important;
+                            color: #F1F5F9 !important;
+                        }
+                        .counter-item *, a.counter-item * {
+                            color: #F1F5F9 !important;
+                        }
+                        .counter-item .counter-param, a.counter-item .counter-param,
+                        .counter-item .counter-value, a.counter-item .counter-value {
+                            color: #9FB4CE !important;
+                        }
+                        .counter-item.active, a.counter-item.active,
+                        .counter-item:hover, a.counter-item:hover,
+                        .nav-tabs > li.active > a, .nav-pills > li.active > a,
+                        .pagination > .active > a, .pagination > .active > span {
+                            background-color: #EB1112 !important;
+                            border-color: #FBBF24 !important;
+                            color: #FFFFFF !important;
+                        }
+                        .counter-item.active *, a.counter-item.active * {
+                            color: #FFFFFF !important;
                         }
                         .tc-item:hover, .list-group-item:hover, .table-hover > tbody > tr:hover {
                             background-color: #172A45 !important;
@@ -329,7 +353,8 @@ private fun applyFunTopNewYearBranding(webView: WebView) {
                             color: #60A5FA !important;
                         }
                         a[href*="t.me"], a[href*="telegram"], a[href*="t.me"] *, a[href*="telegram"] *,
-                        .promo-cd a, .promo-cd a *, [class*="promo-cd"] a, [class*="promo-cd"] a *,
+                        .promo-cd a:not(.counter-item), .promo-cd a:not(.counter-item) *,
+                        [class*="promo-cd"] a:not(.counter-item), [class*="promo-cd"] a:not(.counter-item) *,
                         .promo-cd-tg, .promo-cd-tg *, .tg-circle, .tg-circle * {
                             color: #FFFFFF !important;
                         }
@@ -354,7 +379,7 @@ private fun applyFunTopNewYearBranding(webView: WebView) {
                             border-color: #FBBF24 !important;
                             color: #FFFFFF !important;
                         }
-                        .btn-default {
+                        .btn-default, a.btn-default, button.btn-default {
                             background-color: #182B47 !important;
                             border-color: #2E4A70 !important;
                             color: #F8FAFC !important;
@@ -484,12 +509,12 @@ private fun applyFunTopNewYearBranding(webView: WebView) {
                 }
 
                 function darkenLightSurfaces() {
-                    var nodes = document.querySelectorAll('div, section, nav, ul, li, main, aside, article, table, tr, td, th, form, h1, h2, h3, h4, p, span, label');
+                    var nodes = document.querySelectorAll('div, section, nav, ul, li, main, aside, article, table, tr, td, th, form, h1, h2, h3, h4, p, span, label, a');
                     for (var i = 0; i < nodes.length; i++) {
                         var el = nodes[i];
                         var cls = (el.className || '').toString().toLowerCase();
-                        if (cls.indexOf('funtop-brand') !== -1 || cls.indexOf('btn') !== -1 || cls.indexOf('badge') !== -1 || cls.indexOf('icon-bar') !== -1 || cls.indexOf('hamburger') !== -1) continue;
-                        if (el.closest('button, .navbar-toggle, a[href*="t.me"], a[href*="telegram"], .promo-cd a, .promo-cd-tg, .tg-circle')) continue;
+                        if (cls.indexOf('funtop-brand') !== -1 || cls.indexOf('btn-primary') !== -1 || cls.indexOf('btn-info') !== -1 || cls.indexOf('btn-success') !== -1 || cls.indexOf('btn-danger') !== -1 || cls.indexOf('badge') !== -1 || cls.indexOf('icon-bar') !== -1 || cls.indexOf('hamburger') !== -1) continue;
+                        if (el.closest('button, .navbar-toggle, a[href*="t.me"], a[href*="telegram"], .promo-cd-tg, .tg-circle')) continue;
                         if (el.closest('header, #header, .navbar') && !el.closest('.navbar-collapse, .dropdown-menu')) continue;
                         var cs = window.getComputedStyle(el);
                         if (!cs) continue;
@@ -502,8 +527,12 @@ private fun applyFunTopNewYearBranding(webView: WebView) {
                                 var b = parseInt(nums[2], 10);
                                 var a = nums.length >= 4 ? parseFloat(nums[3]) : 1;
                                 if (a > 0.2 && r > 175 && g > 175 && b > 175) {
-                                    var isPanel = cls.indexOf('menu') !== -1 || cls.indexOf('collapse') !== -1 || cls.indexOf('panel') !== -1 || cls.indexOf('modal') !== -1 || cls.indexOf('tc') !== -1 || cls.indexOf('card') !== -1;
-                                    el.style.setProperty('background-color', isPanel ? '#101D30' : '#09121E', 'important');
+                                    var isPanel = el.tagName === 'A' || cls.indexOf('counter') !== -1 || cls.indexOf('btn') !== -1 || cls.indexOf('menu') !== -1 || cls.indexOf('collapse') !== -1 || cls.indexOf('panel') !== -1 || cls.indexOf('modal') !== -1 || cls.indexOf('tc') !== -1 || cls.indexOf('card') !== -1;
+                                    el.style.setProperty('background-color', isPanel ? '#132238' : '#09121E', 'important');
+                                    if (el.tagName === 'A' || cls.indexOf('counter') !== -1) {
+                                        el.style.setProperty('color', '#F1F5F9', 'important');
+                                        el.style.setProperty('border-color', '#2A4365', 'important');
+                                    }
                                 }
                             }
                         }
