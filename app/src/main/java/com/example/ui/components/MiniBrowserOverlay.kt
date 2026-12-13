@@ -38,21 +38,16 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloseFullscreen
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DesktopWindows
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
@@ -87,18 +82,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.R
 import com.example.data.MiniBrowserMode
@@ -107,7 +97,6 @@ import com.example.data.UrlUtils
 import com.example.ui.MiniWebCommand
 import com.example.ui.theme.FestiveGold
 import com.example.ui.theme.FrostCyan
-import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.PineEmerald
 import kotlinx.coroutines.flow.SharedFlow
 
@@ -121,8 +110,6 @@ fun DiscordMiniBrowserOverlay(
     isBookmarked: (String) -> Boolean,
     onSelectTab: (String) -> Unit,
     onCloseTab: (String) -> Unit,
-    onNewTab: () -> Unit,
-    onNavigateUrl: (String) -> Unit,
     onGoBack: () -> Unit,
     onGoForward: () -> Unit,
     onReload: () -> Unit,
@@ -141,6 +128,7 @@ fun DiscordMiniBrowserOverlay(
     onPageFinished: (tabId: String, url: String, title: String?, canGoBack: Boolean, canGoForward: Boolean) -> Unit,
     onError: (tabId: String, error: String?) -> Unit,
     onOpenNewMiniTabFromPopup: (String) -> Unit,
+    onReturnToMainFunPay: (tabId: String, url: String) -> Unit,
     onFileChooserRequest: (ValueCallback<Array<Uri>>) -> Unit,
     onLongPressLink: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -227,7 +215,7 @@ fun DiscordMiniBrowserOverlay(
                 shadowElevation = 24.dp
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    // Draggable Discord-style Header & Omnibox
+                    // Draggable Discord-style Header
                     MiniBrowserHeader(
                         activeTab = activeTab,
                         isExpanded = isExpanded,
@@ -243,21 +231,19 @@ fun DiscordMiniBrowserOverlay(
                         onClose = onCloseAll,
                         onMinimize = onMinimize,
                         onToggleExpanded = onToggleExpanded,
-                        onNavigateUrl = onNavigateUrl,
                         onToggleDesktopMode = onToggleDesktopMode,
                         onCopyLink = { activeTab?.url?.let(onCopyLink) },
                         onShareLink = { activeTab?.url?.let(onShareLink) },
                         onOpenExternal = { activeTab?.url?.let(onOpenInExternalBrowser) }
                     )
 
-                    // Multi-tab Strip
-                    if (tabs.isNotEmpty()) {
+                    // Multi-tab Strip (shown when multiple popup/payment tabs are open)
+                    if (tabs.size > 1) {
                         MiniBrowserTabStrip(
                             tabs = tabs,
                             activeTabId = activeTab?.id,
                             onSelectTab = onSelectTab,
-                            onCloseTab = onCloseTab,
-                            onNewTab = onNewTab
+                            onCloseTab = onCloseTab
                         )
                     }
 
@@ -289,6 +275,7 @@ fun DiscordMiniBrowserOverlay(
                             key(activeTab.id) {
                                 val currentTabId by rememberUpdatedState(activeTab.id)
                                 val currentDesktopMode by rememberUpdatedState(activeTab.isDesktopMode)
+                                val currentReturnToMain by rememberUpdatedState(activeTab.returnToMainOnFunPay)
 
                                 AndroidView(
                                     modifier = Modifier.fillMaxSize(),
@@ -319,7 +306,17 @@ fun DiscordMiniBrowserOverlay(
                                                         onError(currentTabId, err)
                                                     },
                                                     onOpenExternalOrNewTab = onOpenNewMiniTabFromPopup,
-                                                    shouldInterceptUrl = { false },
+                                                    shouldInterceptUrl = { targetUrl ->
+                                                        if (currentReturnToMain &&
+                                                            UrlUtils.isFunPayHost(targetUrl) &&
+                                                            !UrlUtils.isPaymentUrl(targetUrl)
+                                                        ) {
+                                                            onReturnToMainFunPay(currentTabId, targetUrl)
+                                                            true
+                                                        } else {
+                                                            false
+                                                        }
+                                                    },
                                                     onFileChooserRequest = onFileChooserRequest,
                                                     onLongPressLink = onLongPressLink
                                                 )
@@ -403,16 +400,11 @@ private fun MiniBrowserHeader(
     onClose: () -> Unit,
     onMinimize: () -> Unit,
     onToggleExpanded: () -> Unit,
-    onNavigateUrl: (String) -> Unit,
     onToggleDesktopMode: () -> Unit,
     onCopyLink: () -> Unit,
     onShareLink: () -> Unit,
     onOpenExternal: () -> Unit
 ) {
-    var isEditingUrl by remember { mutableStateOf(false) }
-    var urlInput by remember(activeTab?.id, activeTab?.url) {
-        mutableStateOf(activeTab?.url.orEmpty())
-    }
     var showOverflowMenu by remember { mutableStateOf(false) }
 
     Column(
@@ -470,125 +462,48 @@ private fun MiniBrowserHeader(
                 )
             }
 
-            // Center URL / Title Pill or Omnibox
-            if (isEditingUrl) {
-                Surface(
+            // Read-only URL / Title Pill (no URL editing)
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("mini_browser_address_pill"),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh
+            ) {
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .height(44.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    border = androidx.compose.foundation.BorderStroke(
-                        1.5.dp,
-                        FrostCyan
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = if (activeTab?.isSecure != false) {
+                            Icons.Rounded.Lock
+                        } else {
+                            Icons.Rounded.LockOpen
+                        },
+                        contentDescription = null,
+                        tint = if (activeTab?.isSecure != false) {
+                            PineEmerald
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        },
+                        modifier = Modifier.size(15.dp)
                     )
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        BasicTextField(
-                            value = urlInput,
-                            onValueChange = { urlInput = it },
-                            singleLine = true,
-                            textStyle = TextStyle(
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontSize = 13.sp
-                            ),
-                            cursorBrush = SolidColor(FrostCyan),
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Uri,
-                                imeAction = ImeAction.Go
-                            ),
-                            keyboardActions = KeyboardActions(
-                                onGo = {
-                                    onNavigateUrl(urlInput)
-                                    isEditingUrl = false
-                                }
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("mini_browser_url_input"),
-                            decorationBox = { inner ->
-                                if (urlInput.isEmpty()) {
-                                    Text(
-                                        text = stringResource(R.string.mini_browser_search_hint),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                inner()
-                            }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = activeTab?.title ?: stringResource(R.string.mini_browser_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        IconButton(
-                            onClick = { isEditingUrl = false },
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = stringResource(R.string.mini_browser_close),
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                }
-            } else {
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable {
-                            urlInput = activeTab?.url.orEmpty()
-                            isEditingUrl = true
-                        }
-                        .testTag("mini_browser_address_pill"),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = if (activeTab?.isSecure != false) {
-                                Icons.Rounded.Lock
-                            } else {
-                                Icons.Rounded.LockOpen
-                            },
-                            contentDescription = null,
-                            tint = if (activeTab?.isSecure != false) {
-                                PineEmerald
-                            } else {
-                                MaterialTheme.colorScheme.error
-                            },
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = activeTab?.title ?: stringResource(R.string.mini_browser_title),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = UrlUtils.extractDomain(activeTab?.url),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.Rounded.Edit,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(14.dp)
+                        Text(
+                            text = UrlUtils.extractDomain(activeTab?.url),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -689,8 +604,7 @@ private fun MiniBrowserTabStrip(
     tabs: List<MiniTabState>,
     activeTabId: String?,
     onSelectTab: (String) -> Unit,
-    onCloseTab: (String) -> Unit,
-    onNewTab: () -> Unit
+    onCloseTab: (String) -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -758,33 +672,6 @@ private fun MiniBrowserTabStrip(
                         )
                     }
                 }
-            }
-        }
-
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .clickable(onClick = onNewTab)
-                .testTag("mini_browser_new_tab_button")
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = stringResource(R.string.mini_browser_new_tab),
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = "Вкладка",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
             }
         }
     }

@@ -219,27 +219,26 @@ fun FunPayMainScreen(
                                         onNavigationStateChanged = viewModel::onMainNavigationStateUpdate,
                                         onError = viewModel::onMainError,
                                         onOpenExternalOrNewTab = { popupUrl ->
-                                            when {
-                                                UrlUtils.isPaymentUrl(popupUrl) -> {
-                                                    viewModel.openInMiniBrowser(popupUrl, openAsNewTab = true)
-                                                }
-                                                !UrlUtils.isFunPayHost(popupUrl) -> {
-                                                    openExternalBrowser(popupUrl)
-                                                }
-                                                else -> viewModel.loadMainUrl(popupUrl)
+                                            if (UrlUtils.isPaymentUrl(popupUrl) || !UrlUtils.isFunPayHost(popupUrl)) {
+                                                viewModel.openInMiniBrowser(
+                                                    rawUrl = popupUrl,
+                                                    openAsNewTab = true,
+                                                    returnToMainOnFunPay = true
+                                                )
+                                            } else {
+                                                viewModel.loadMainUrl(popupUrl)
                                             }
                                         },
                                         shouldInterceptUrl = { targetUrl ->
-                                            when {
-                                                UrlUtils.isPaymentUrl(targetUrl) -> {
-                                                    viewModel.openInMiniBrowser(targetUrl, openAsNewTab = true)
-                                                    true
-                                                }
-                                                !UrlUtils.isFunPayHost(targetUrl) -> {
-                                                    openExternalBrowser(targetUrl)
-                                                    true
-                                                }
-                                                else -> false
+                                            if (UrlUtils.isPaymentUrl(targetUrl) || !UrlUtils.isFunPayHost(targetUrl)) {
+                                                viewModel.openInMiniBrowser(
+                                                    rawUrl = targetUrl,
+                                                    openAsNewTab = true,
+                                                    returnToMainOnFunPay = true
+                                                )
+                                                true
+                                            } else {
+                                                false
                                             }
                                         },
                                         onFileChooserRequest = requestFileChooser,
@@ -281,10 +280,6 @@ fun FunPayMainScreen(
                 isBookmarked = { url -> viewModel.isBookmarked(url) },
                 onSelectTab = viewModel::selectMiniTab,
                 onCloseTab = viewModel::closeMiniTab,
-                onNewTab = {
-                    viewModel.openInMiniBrowser(UrlUtils.FUNPAY_HOME_URL, openAsNewTab = true)
-                },
-                onNavigateUrl = viewModel::navigateActiveMiniTab,
                 onGoBack = viewModel::goMiniBack,
                 onGoForward = viewModel::goMiniForward,
                 onReload = viewModel::reloadActiveMiniTab,
@@ -311,6 +306,9 @@ fun FunPayMainScreen(
                 onError = viewModel::onMiniTabError,
                 onOpenNewMiniTabFromPopup = { url ->
                     viewModel.openInMiniBrowser(url, openAsNewTab = true)
+                },
+                onReturnToMainFunPay = { tabId, url ->
+                    viewModel.completeMiniTabReturnToMain(tabId, url)
                 },
                 onFileChooserRequest = requestFileChooser,
                 onLongPressLink = { url -> longPressLinkUrl = url }

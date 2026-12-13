@@ -229,7 +229,8 @@ class FunPayViewModel(application: Application) : AndroidViewModel(application) 
     fun openInMiniBrowser(
         rawUrl: String,
         openAsNewTab: Boolean = true,
-        expanded: Boolean = false
+        expanded: Boolean = false,
+        returnToMainOnFunPay: Boolean = !UrlUtils.isFunPayHost(rawUrl) || UrlUtils.isPaymentUrl(rawUrl)
     ) {
         val normalizedUrl = UrlUtils.normalizeUrlOrSearch(rawUrl)
         val currentState = _uiState.value
@@ -244,7 +245,8 @@ class FunPayViewModel(application: Application) : AndroidViewModel(application) 
                                 url = normalizedUrl,
                                 isSecure = UrlUtils.isSecureUrl(normalizedUrl),
                                 hasError = false,
-                                errorMessage = null
+                                errorMessage = null,
+                                returnToMainOnFunPay = returnToMainOnFunPay
                             )
                         } else tab
                     },
@@ -262,7 +264,8 @@ class FunPayViewModel(application: Application) : AndroidViewModel(application) 
             title = UrlUtils.extractDomain(normalizedUrl),
             isLoading = true,
             progress = 10,
-            isSecure = UrlUtils.isSecureUrl(normalizedUrl)
+            isSecure = UrlUtils.isSecureUrl(normalizedUrl),
+            returnToMainOnFunPay = returnToMainOnFunPay
         )
         _uiState.update { state ->
             state.copy(
@@ -272,6 +275,11 @@ class FunPayViewModel(application: Application) : AndroidViewModel(application) 
                 showHubSheet = false
             )
         }
+    }
+
+    fun completeMiniTabReturnToMain(tabId: String, funPayUrl: String) {
+        closeMiniTab(tabId)
+        loadMainUrl(funPayUrl)
     }
 
     fun openOrRestoreMiniBrowser() {

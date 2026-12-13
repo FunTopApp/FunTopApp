@@ -309,10 +309,19 @@ private fun applyFunTopNewYearBranding(webView: WebView) {
                         .card, .well, .modal-content, .modal-header, .modal-body, .modal-footer,
                         .list-group-item, .chat, .chat-message-list, .chat-form, .promo-game-item,
                         .table, .table > tbody > tr, .table > tbody > tr > td, .table > thead > tr > th,
-                        .alert, .popover, .tooltip-inner, .breadcrumb, .nav-tabs > li > a, .nav-pills > li > a {
+                        .alert, .popover, .tooltip-inner, .breadcrumb {
                             background-color: #101D30 !important;
                             border-color: #243B5C !important;
                             color: #F1F5F9 !important;
+                        }
+                        .nav-tabs {
+                            border-bottom: 1px solid #243B5C !important;
+                        }
+                        .nav-tabs > li > a, .nav-pills > li > a {
+                            background-color: transparent !important;
+                            border: none !important;
+                            border-bottom: 2px solid transparent !important;
+                            color: #9FB4CE !important;
                         }
                         .counter-item, a.counter-item, .counter-list a,
                         .pagination > li > a, .pagination > li > span {
@@ -327,9 +336,15 @@ private fun applyFunTopNewYearBranding(webView: WebView) {
                         .counter-item .counter-value, a.counter-item .counter-value {
                             color: #9FB4CE !important;
                         }
+                        .nav-tabs > li.active > a, .nav-tabs > li.active > a:focus, .nav-tabs > li.active > a:hover,
+                        .nav-pills > li.active > a, .nav-pills > li.active > a:focus {
+                            background-color: transparent !important;
+                            border: none !important;
+                            border-bottom: 2.5px solid #38BDF8 !important;
+                            color: #FFFFFF !important;
+                        }
                         .counter-item.active, a.counter-item.active,
                         .counter-item:hover, a.counter-item:hover,
-                        .nav-tabs > li.active > a, .nav-pills > li.active > a,
                         .pagination > .active > a, .pagination > .active > span {
                             background-color: #EB1112 !important;
                             border-color: #FBBF24 !important;
@@ -371,8 +386,9 @@ private fun applyFunTopNewYearBranding(webView: WebView) {
                             background-color: transparent !important;
                             border-color: #243B5C !important;
                         }
+                        label, .control-label, .form-group p, .help-block, .auth-form p,
                         .text-muted, .tc-server, .tc-side, .promo-game-links, small {
-                            color: #9FB4CE !important;
+                            color: #CBD5E1 !important;
                         }
                         .btn-primary, .btn-info {
                             background: linear-gradient(135deg, #EB1112 0%, #B91C1C 100%) !important;
@@ -543,8 +559,8 @@ private fun applyFunTopNewYearBranding(webView: WebView) {
                                 var cr = parseInt(cnums[0], 10);
                                 var cg = parseInt(cnums[1], 10);
                                 var cb = parseInt(cnums[2], 10);
-                                if (cr < 85 && cg < 85 && cb < 85) {
-                                    el.style.setProperty('color', '#F1F5F9', 'important');
+                                if (cr < 145 && cg < 145 && cb < 145) {
+                                    el.style.setProperty('color', '#E2E8F0', 'important');
                                 }
                             }
                         }

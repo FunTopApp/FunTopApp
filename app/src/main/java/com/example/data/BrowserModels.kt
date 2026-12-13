@@ -36,7 +36,8 @@ data class MiniTabState(
     val isDesktopMode: Boolean = false,
     val isSecure: Boolean = true,
     val hasError: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val returnToMainOnFunPay: Boolean = false
 )
 
 data class AppSettings(
