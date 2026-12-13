@@ -1,0 +1,34 @@
+<resources>
+    <string name="app_name">FunTop</string>
+    <string name="nav_catalog">Каталог</string>
+    <string name="nav_chat">Чаты</string>
+    <string name="nav_orders">Покупки</string>
+    <string name="nav_sales">Продажи</string>
+    <string name="nav_hub">Меню</string>
+    <string name="mini_browser_title">Мини-браузер</string>
+    <string name="mini_browser_new_tab">Новая вкладка</string>
+    <string name="mini_browser_search_hint">Введите URL или запрос…</string>
+    <string name="mini_browser_minimize">Свернуть</string>
+    <string name="mini_browser_expand">Развернуть</string>
+    <string name="mini_browser_collapse">Сжать</string>
+    <string name="mini_browser_close">Закрыть</string>
+    <string name="mini_browser_back">Назад</string>
+    <string name="mini_browser_forward">Вперёд</string>
+    <string name="mini_browser_refresh">Обновить</string>
+    <string name="mini_browser_stop">Остановить</string>
+    <string name="mini_browser_copy_link">Копировать ссылку</string>
+    <string name="mini_browser_share">Поделиться</string>
+    <string name="mini_browser_open_external">Открыть во внешнем браузере</string>
+    <string name="mini_browser_desktop_mode">Версия для ПК</string>
+    <string name="mini_browser_pin_bookmark">В закладки</string>
+    <string name="mini_browser_unpin_bookmark">Убрать из закладок</string>
+    <string name="link_copied">Ссылка скопирована</string>
+    <string name="bookmark_added">Добавлено в быстрые закладки</string>
+    <string name="bookmark_removed">Удалено из закладок</string>
+    <string name="offline_title">Нет подключения к сети</string>
+    <string name="offline_subtitle">Проверьте интернет и попробуйте обновить страницу</string>
+    <string name="retry">Повторить</string>
+    <string name="open_mini_browser">Открыть мини-браузер</string>
+    <string name="quick_hub_title">Быстрый доступ и закладки</string>
+    <string name="settings_title">Настройки</string>
+</resources>

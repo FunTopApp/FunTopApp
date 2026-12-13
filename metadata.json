@@ -1,0 +1,6 @@
+{
+  "name": "FunTop",
+  "description": "Клиент для funpay.com со встроенным мини-браузером для ссылок на оплату и навигацией кнопкой Назад.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
