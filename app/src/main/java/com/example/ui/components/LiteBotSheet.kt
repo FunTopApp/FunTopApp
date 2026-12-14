@@ -176,7 +176,7 @@ fun LiteBotSheet(
                         color = headerTitleColor
                     )
                     Text(
-                        text = "v1.1.1 • Тема: ${config.selectedTheme.title} • Модулей: ${config.activeFeaturesCount}",
+                        text = "v1.1 • Тема: ${config.selectedTheme.title} • Модулей: ${config.activeFeaturesCount}",
                         style = MaterialTheme.typography.labelMedium,
                         color = config.selectedTheme.composeSecondary
                     )

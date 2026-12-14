@@ -231,48 +231,53 @@ object LiteBotJsEngine {
                             }
                         });
 
-                        // Highlight Own Lots & Show Real Prices
-                        var tcItems = document.querySelectorAll('.tc-item');
-                        tcItems.forEach(function(row) {
-                            if (lb.highlightOwnLots && myUserPath && row.getAttribute('data-funtop-own-checked') !== '1') {
-                                row.setAttribute('data-funtop-own-checked', '1');
-                                var sellerLink = row.querySelector('a[href*="/users/"]');
-                                if (sellerLink) {
-                                    try {
-                                        var sellerPath = new URL(sellerLink.href, window.location.origin).pathname.toLowerCase();
-                                        if (sellerPath === myUserPath) {
-                                            row.classList.add('funtop-lite-own-lot');
-                                            var desc = row.querySelector('.tc-desc-text, .tc-desc');
-                                            if (desc && !desc.querySelector('.funtop-lite-own-badge')) {
-                                                var badge = document.createElement('span');
-                                                badge.className = 'funtop-lite-own-badge';
-                                                badge.textContent = 'Ваш лот';
-                                                desc.appendChild(badge);
+                        // Highlight Own Lots & Show Real Prices (only process unstyled rows)
+                        var lbRowSig = (lb.highlightOwnLots ? '1' : '0') + '_' + (lb.showRealPrices ? String(lb.commissionPercent || 9) : 'off');
+                        if (lb.highlightOwnLots || lb.showRealPrices) {
+                            var tcItems = document.querySelectorAll('.tc-item:not([data-funtop-lb-sig="' + lbRowSig + '"])');
+                            tcItems.forEach(function(row) {
+                                row.setAttribute('data-funtop-lb-sig', lbRowSig);
+                                if (lb.highlightOwnLots && myUserPath && row.getAttribute('data-funtop-own-checked') !== '1') {
+                                    row.setAttribute('data-funtop-own-checked', '1');
+                                    var sellerLink = row.querySelector('a[href*="/users/"]');
+                                    if (sellerLink) {
+                                        try {
+                                            var sellerPath = new URL(sellerLink.href, window.location.origin).pathname.toLowerCase();
+                                            if (sellerPath === myUserPath) {
+                                                row.classList.add('funtop-lite-own-lot');
+                                                var desc = row.querySelector('.tc-desc-text, .tc-desc');
+                                                if (desc && !desc.querySelector('.funtop-lite-own-badge')) {
+                                                    var badge = document.createElement('span');
+                                                    badge.className = 'funtop-lite-own-badge';
+                                                    badge.textContent = 'Ваш лот';
+                                                    desc.appendChild(badge);
+                                                }
                                             }
-                                        }
-                                    } catch (e) {}
+                                        } catch (e) {}
+                                    }
                                 }
-                            }
 
-                            if (lb.showRealPrices && row.getAttribute('data-funtop-price-checked') !== '1') {
-                                var priceEl = row.querySelector('.tc-price');
-                                if (priceEl && !priceEl.querySelector('.funtop-lite-real-price')) {
-                                    var rawPrice = (priceEl.textContent || '').replace(/\s+/g, '').replace(',', '.');
-                                    var numMatch = rawPrice.match(/(\d+(?:\.\d+)?)/);
-                                    if (numMatch) {
-                                        var val = parseFloat(numMatch[1]);
-                                        if (!isNaN(val) && val > 0 && path.indexOf('/orders') === -1) {
-                                            row.setAttribute('data-funtop-price-checked', '1');
-                                            var net = (val * (1 - (lb.commissionPercent || 9) / 100)).toFixed(2);
-                                            var span = document.createElement('span');
-                                            span.className = 'funtop-lite-real-price';
-                                            span.textContent = '≈ ' + net + ' чистыми';
-                                            priceEl.appendChild(span);
+                                if (lb.showRealPrices && path.indexOf('/orders') === -1) {
+                                    var priceEl = row.querySelector('.tc-price');
+                                    if (priceEl) {
+                                        var oldReal = priceEl.querySelector('.funtop-lite-real-price');
+                                        if (oldReal) oldReal.remove();
+                                        var rawPrice = (priceEl.textContent || '').replace(/\s+/g, '').replace(',', '.');
+                                        var numMatch = rawPrice.match(/(\d+(?:\.\d+)?)/);
+                                        if (numMatch) {
+                                            var val = parseFloat(numMatch[1]);
+                                            if (!isNaN(val) && val > 0) {
+                                                var net = (val * (1 - (lb.commissionPercent || 9) / 100)).toFixed(2);
+                                                var span = document.createElement('span');
+                                                span.className = 'funtop-lite-real-price';
+                                                span.textContent = '≈ ' + net + ' чистыми';
+                                                priceEl.appendChild(span);
+                                            }
                                         }
                                     }
                                 }
-                            }
-                        });
+                            });
+                        }
 
                         // Orders & Sales: Copy #ID + Live Statistics Scanner
                         if (path.indexOf('/orders') === 0) {

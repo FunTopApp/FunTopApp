@@ -130,14 +130,11 @@ fun createConfiguredWebView(
         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
             super.onPageStarted(view, url, favicon)
             if (!url.isNullOrBlank()) {
+                view?.tag = url
                 callbacksProvider().onPageStarted(url)
                 if (view != null && UrlUtils.isFunPayHost(url)) {
                     val liteCfg = liteBotConfigProvider?.invoke() ?: LiteBotConfigState()
                     applyFunTopThemeCss(view, liteCfg)
-                    cardinalConfigProvider?.invoke()?.let { cfg ->
-                        view.evaluateJavascript(CardinalJsEngine.buildMenuAndPluginsScript(cfg), null)
-                    }
-                    view.evaluateJavascript(LiteBotJsEngine.buildLiteBotScript(liteCfg), null)
                 }
             }
             callbacksProvider().onNavigationStateChanged(
@@ -151,6 +148,7 @@ fun createConfiguredWebView(
             CookieManager.getInstance().flush()
             val finalUrl = url ?: view?.url.orEmpty()
             if (view != null && UrlUtils.isFunPayHost(finalUrl)) {
+                view.tag = finalUrl
                 val liteCfg = liteBotConfigProvider?.invoke() ?: LiteBotConfigState()
                 applyFunTopThemeCss(view, liteCfg)
                 cardinalConfigProvider?.invoke()?.let { cfg ->
@@ -168,7 +166,8 @@ fun createConfiguredWebView(
 
         override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
             super.doUpdateVisitedHistory(view, url, isReload)
-            if (view != null && UrlUtils.isFunPayHost(url)) {
+            if (view != null && !url.isNullOrBlank() && view.tag != url && UrlUtils.isFunPayHost(url)) {
+                view.tag = url
                 val liteCfg = liteBotConfigProvider?.invoke() ?: LiteBotConfigState()
                 applyFunTopThemeCss(view, liteCfg)
                 cardinalConfigProvider?.invoke()?.let { cfg ->
@@ -421,6 +420,8 @@ fun applyFunTopThemeCss(
                 try {
                     var oldStyle = document.getElementById('funtop-ny-style');
                     if (oldStyle) oldStyle.remove();
+                    var oldBg = document.getElementById('funtop-bg-layer');
+                    if (oldBg) oldBg.remove();
                     document.querySelectorAll('[data-funtop-surface]').forEach(function(el) {
                         el.removeAttribute('data-funtop-surface');
                         el.style.removeProperty('background-color');
@@ -485,15 +486,12 @@ fun applyFunTopThemeCss(
     val outerBgRule = if (hasWallpaper) "transparent" else bgHex
     val cardBgRule = if (hasWallpaper) glassBgCss else surfaceHex
     val panelBgRule = if (hasWallpaper) glassBgCss else panelHex
-    val backdropRule = if (hasWallpaper) {
-        "backdrop-filter: blur(12px) saturate(135%) !important; -webkit-backdrop-filter: blur(12px) saturate(135%) !important;"
+    // Never use backdrop-filter: blur() on hundreds of scrollable cards; it causes severe GPU/compositor lag in Android WebView.
+    val backdropRule = ""
+    val bgLayerImageRule = if (hasWallpaper) {
+        "background-color: $bgHex !important; background-image: linear-gradient(rgba(8, 10, 16, $dimAlpha), rgba(8, 10, 16, $dimAlpha)), url(\"$wallpaperUri\") !important; background-size: cover !important; background-position: center center !important; background-repeat: no-repeat !important;"
     } else {
-        ""
-    }
-    val bodyBgImageRule = if (hasWallpaper) {
-        "background-image: linear-gradient(rgba(8, 10, 16, $dimAlpha), rgba(8, 10, 16, $dimAlpha)), url(\"$wallpaperUri\") !important; background-size: cover !important; background-position: center center !important; background-attachment: fixed !important; background-repeat: no-repeat !important;"
-    } else {
-        "background-image: none !important;"
+        "background-color: $bgHex !important; background-image: none !important;"
     }
 
     val js = """
@@ -501,59 +499,49 @@ fun applyFunTopThemeCss(
             try {
                 var oldLight = document.getElementById('funtop-light-brand-style');
                 if (oldLight) oldLight.remove();
+                if (document.body) {
+                    var bgLayer = document.getElementById('funtop-bg-layer');
+                    if (!bgLayer) {
+                        bgLayer = document.createElement('div');
+                        bgLayer.id = 'funtop-bg-layer';
+                        document.body.insertBefore(bgLayer, document.body.firstChild);
+                    }
+                }
                 var style = document.getElementById('funtop-ny-style');
                 if (!style) {
                     style = document.createElement('style');
                     style.id = 'funtop-ny-style';
                 }
-                style.textContent = `
+                var nextCss = `
                     :root {
                         color-scheme: dark !important;
                     }
-                    html, body {
+                    html {
                         background-color: $bgHex !important;
-                        $bodyBgImageRule
+                    }
+                    body {
+                        background: transparent !important;
+                        background-color: transparent !important;
                         color: #F1F5F9 !important;
                         min-height: 100vh !important;
+                        position: relative !important;
+                        z-index: 0 !important;
                         line-height: 1.45 !important;
                         -webkit-font-smoothing: antialiased !important;
-                        text-rendering: optimizeLegibility !important;
+                    }
+                    #funtop-bg-layer {
+                        position: fixed !important;
+                        top: 0 !important;
+                        left: 0 !important;
+                        width: 100vw !important;
+                        height: 100vh !important;
+                        z-index: -1 !important;
+                        pointer-events: none !important;
+                        transform: translate3d(0, 0, 0) !important;
+                        $bgLayerImageRule
                     }
                     p, span, div, a, li, td, th {
                         line-height: inherit;
-                    }
-                    /* Rock-solid, completely opaque Cookie Consent Shield (prevents text overlap) */
-                    .cookie-warning, .cookie-banner, .cookies-warning,
-                    [class*="cookie-warning"], [class*="cookie-banner"],
-                    div[id*="cookie-warning"], div[id*="cookie-banner"],
-                    .modal-cookie, .cookies-policy, .cookie-popup,
-                    [class*="cookie-consent"], [class*="consent-banner"],
-                    div[class*="cookie"], div[id*="cookie"] {
-                        background: $panelHex !important;
-                        background-color: $panelHex !important;
-                        border: 1.5px solid $borderHex !important;
-                        border-radius: 16px !important;
-                        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.95) !important;
-                        color: #F8FAFC !important;
-                        z-index: 2147483647 !important;
-                        opacity: 1 !important;
-                        backdrop-filter: none !important;
-                        -webkit-backdrop-filter: none !important;
-                    }
-                    .cookie-warning *, .cookie-banner *, .cookies-warning *,
-                    [class*="cookie-warning"] *, [class*="cookie-banner"] *,
-                    div[id*="cookie-warning"] *, div[id*="cookie-banner"] *,
-                    div[class*="cookie"] * {
-                        color: #F8FAFC !important;
-                    }
-                    .cookie-warning .btn, .cookie-banner .btn,
-                    [class*="cookie-warning"] .btn, [class*="cookie-banner"] .btn,
-                    .cookie-warning button, .cookie-banner button {
-                        background: linear-gradient(135deg, $accentHex 0%, $headerStartHex 100%) !important;
-                        border: 1px solid $accentBorderHex !important;
-                        color: #FFFFFF !important;
-                        font-weight: 700 !important;
-                        border-radius: 10px !important;
                     }
                     .wrapper, .content-wrapper, .page-content, .page-content-full,
                     #content, .content-with-cd, .promo-cd, .promo-games, .promo-games-all,
@@ -562,6 +550,52 @@ fun applyFunTopThemeCss(
                         background: $outerBgRule !important;
                         background-color: $outerBgRule !important;
                         color: #F1F5F9 !important;
+                    }
+                    /* Rock-solid, completely opaque Cookie Consent & Modal Shield (overrides .container/.row transparency) */
+                    .cookie-warning, .cookie-banner, .cookies-warning,
+                    [class*="cookie-warning"], [class*="cookie-banner"],
+                    div[id*="cookie-warning"], div[id*="cookie-banner"],
+                    .modal-cookie, .cookies-policy, .cookie-popup,
+                    [class*="cookie-consent"], [class*="consent-banner"],
+                    div[class*="cookie"]:not(.wrapper):not(.content-wrapper),
+                    section[class*="cookie"]:not(.wrapper),
+                    div[id*="cookie"]:not(#content),
+                    div[class*="consent"]:not(.wrapper),
+                    .cc-window, .fc-consent-root,
+                    .modal-dialog .modal-content, [role="dialog"],
+                    .funtop-opaque-banner {
+                        background: $panelHex !important;
+                        background-color: $panelHex !important;
+                        border: 1.5px solid $borderHex !important;
+                        border-radius: 16px !important;
+                        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.96) !important;
+                        color: #F8FAFC !important;
+                        z-index: 2147483647 !important;
+                        opacity: 1 !important;
+                    }
+                    [class*="cookie"] .container, [class*="cookie"] .container-fluid, [class*="cookie"] .row,
+                    [id*="cookie"] .container, [id*="cookie"] .container-fluid, [id*="cookie"] .row,
+                    [class*="consent"] .container, [class*="consent"] .container-fluid, [class*="consent"] .row,
+                    [id*="consent"] .container, [id*="consent"] .container-fluid, [id*="consent"] .row,
+                    .modal-content .container, .modal-content .row,
+                    [role="dialog"] .container, [role="dialog"] .row,
+                    .funtop-opaque-banner .container, .funtop-opaque-banner .container-fluid, .funtop-opaque-banner .row {
+                        background: $panelHex !important;
+                        background-color: $panelHex !important;
+                    }
+                    .cookie-warning p, .cookie-banner p, .cookies-warning p,
+                    div[class*="cookie"] p, div[class*="consent"] p,
+                    .funtop-opaque-banner p {
+                        color: #F8FAFC !important;
+                    }
+                    .cookie-warning a, .cookie-banner a, div[class*="cookie"] a:not(.btn), div[class*="consent"] a:not(.btn), .funtop-opaque-banner a:not(.btn) {
+                        color: $linkHex !important;
+                    }
+                    .cookie-warning .btn, .cookie-banner .btn,
+                    div[class*="cookie"] .btn, div[class*="consent"] .btn,
+                    .funtop-opaque-banner .btn, .funtop-opaque-banner button {
+                        font-weight: 700 !important;
+                        border-radius: 10px !important;
                     }
                     #header, header, .navbar, .navbar-default, .navbar-header {
                         background: linear-gradient(90deg, $headerStartHex 0%, $headerMidHex 55%, $bgHex 100%) !important;
@@ -773,8 +807,11 @@ fun applyFunTopThemeCss(
                         font-size: 14px !important;
                     }
                 `;
+                if (style.textContent !== nextCss) {
+                    style.textContent = nextCss;
+                }
                 if (!style.parentElement) {
-                    (document.body || document.head || document.documentElement).appendChild(style);
+                    (document.head || document.body || document.documentElement).appendChild(style);
                 }
 
                 function replaceBrandLogos() {
@@ -784,7 +821,7 @@ fun applyFunTopThemeCss(
                     candidates.forEach(function(el) {
                         var snowEl = el.querySelector('.funtop-brand-snow');
                         if (el.getAttribute('data-funtop-branded') === '1') {
-                            if (snowEl) snowEl.textContent = '$brandIcon';
+                            if (snowEl && snowEl.textContent !== '$brandIcon') snowEl.textContent = '$brandIcon';
                             return;
                         }
                         if (el.closest('.dropdown-menu')) return;
@@ -821,50 +858,63 @@ fun applyFunTopThemeCss(
 
                 function dismissCookieWarning() {
                     try {
+                        var buttons = document.querySelectorAll('button, .btn, input[type="button"], input[type="submit"]');
+                        for (var i = 0; i < buttons.length; i++) {
+                            var btn = buttons[i];
+                            var bText = (btn.textContent || btn.value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                            if (bText === 'принять все' || bText === 'accept all' || bText === 'принять' || bText === 'согласен') {
+                                var p = btn.parentElement;
+                                var cookieContainer = null;
+                                for (var depth = 0; depth < 6 && p && p !== document.body && p !== document.documentElement; depth++) {
+                                    var pTxt = (p.textContent || '').toLowerCase();
+                                    if (pTxt.length < 1800 && (pTxt.indexOf('cookie') !== -1 || pTxt.indexOf('куки') !== -1)) {
+                                        cookieContainer = p;
+                                    }
+                                    p = p.parentElement;
+                                }
+                                if (cookieContainer) {
+                                    cookieContainer.classList.add('funtop-opaque-banner');
+                                    try { btn.click(); } catch (e) {}
+                                    try { cookieContainer.style.setProperty('display', 'none', 'important'); } catch (e) {}
+                                }
+                            }
+                        }
+
                         var selectors = [
                             '.cookie-warning', '.cookie-banner', '.cookies-warning',
                             '[class*="cookie-warning"]', '[class*="cookie-banner"]',
                             'div[id*="cookie-warning"]', 'div[id*="cookie-banner"]',
                             '.modal-cookie', '.cookies-policy', '.cookie-popup',
                             '[class*="cookie-consent"]', '[class*="consent-banner"]',
-                            'div[class*="cookie"]'
+                            '.cc-window', '.fc-consent-root'
                         ];
-                        var foundAny = false;
-                        selectors.forEach(function(sel) {
-                            var banners = document.querySelectorAll(sel);
-                            banners.forEach(function(banner) {
-                                foundAny = true;
-                                var btns = banner.querySelectorAll('button, .btn, a');
-                                var clicked = false;
-                                for (var j = 0; j < btns.length; j++) {
-                                    var btn = btns[j];
-                                    var txt = (btn.textContent || '').toLowerCase();
+                        for (var s = 0; s < selectors.length; s++) {
+                            var banners = document.querySelectorAll(selectors[s]);
+                            for (var b = 0; b < banners.length; b++) {
+                                var banner = banners[b];
+                                banner.classList.add('funtop-opaque-banner');
+                                var innerBtns = banner.querySelectorAll('button, .btn');
+                                for (var j = 0; j < innerBtns.length; j++) {
+                                    var ib = innerBtns[j];
+                                    var txt = (ib.textContent || '').toLowerCase();
                                     if (txt.indexOf('принять') !== -1 || txt.indexOf('accept') !== -1 ||
-                                        txt.indexOf('соглас') !== -1 || txt.indexOf('понятно') !== -1 ||
-                                        txt.indexOf('ok') !== -1 || btn.classList.contains('btn-primary')) {
-                                        try { btn.click(); clicked = true; } catch(e) {}
+                                        txt.indexOf('соглас') !== -1 || txt.indexOf('понятно') !== -1) {
+                                        try { ib.click(); } catch (e) {}
+                                        try { banner.style.setProperty('display', 'none', 'important'); } catch (e) {}
                                         break;
                                     }
                                 }
-                                if (!clicked && btns.length > 0) {
-                                    try { btns[0].click(); } catch(e) {}
-                                }
-                                try {
-                                    banner.style.setProperty('display', 'none', 'important');
-                                    banner.remove();
-                                } catch(e) {}
-                            });
-                        });
-                        if (foundAny) {
-                            try {
-                                document.cookie = "cookie_accepted=1; path=/; max-age=31536000";
-                                document.cookie = "cookie_consent=1; path=/; max-age=31536000";
-                            } catch(e) {}
+                            }
                         }
-                    } catch(err) {}
+                    } catch (err) {}
                 }
 
                 function applyAll() {
+                    if (document.body && !document.getElementById('funtop-bg-layer')) {
+                        var bgLayer = document.createElement('div');
+                        bgLayer.id = 'funtop-bg-layer';
+                        document.body.insertBefore(bgLayer, document.body.firstChild);
+                    }
                     replaceBrandLogos();
                     dismissCookieWarning();
                 }
@@ -878,7 +928,7 @@ fun applyFunTopThemeCss(
                         scheduledTimer = setTimeout(function() {
                             scheduledTimer = null;
                             applyAll();
-                        }, 300);
+                        }, 450);
                     };
                     window.__funTopObserver = new MutationObserver(scheduleApply);
                     window.__funTopObserver.observe(document.documentElement, {

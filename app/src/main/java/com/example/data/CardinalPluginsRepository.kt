@@ -507,7 +507,7 @@ class CardinalPluginsRepository(private val context: Context) {
                 origin = PluginOrigin.CARDINAL_CORE,
                 enabled = false,
                 isBuiltIn = true,
-                intervalSeconds = 14400
+                intervalSeconds = 3600
             ),
             CardinalPlugin(
                 id = PLUGIN_ALWAYS_ONLINE,

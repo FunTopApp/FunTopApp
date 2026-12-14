@@ -186,8 +186,19 @@ fun FunPayMainScreen(
     val currentCardinalConfig by rememberUpdatedState(uiState.cardinalConfig)
     val currentLiteBotConfig by rememberUpdatedState(uiState.liteBotConfig)
 
-    // Re-apply Cardinal plugins script immediately whenever settings change
-    LaunchedEffect(uiState.cardinalConfig, mainWebView) {
+    val cardinalRuntimeKey = remember(uiState.cardinalConfig) {
+        uiState.cardinalConfig.copy(
+            logs = emptyList(),
+            plugins = uiState.cardinalConfig.plugins.map { it.copy(actionCount = 0) }
+        )
+    }
+
+    val liteBotRuntimeKey = remember(uiState.liteBotConfig) {
+        uiState.liteBotConfig.copy(scannedOrders = emptyList())
+    }
+
+    // Re-apply Cardinal plugins script only when functional plugin settings change (not on log/stat updates)
+    LaunchedEffect(cardinalRuntimeKey, mainWebView) {
         val wv = mainWebView ?: return@LaunchedEffect
         if (UrlUtils.isFunPayHost(wv.url)) {
             wv.evaluateJavascript(
@@ -197,8 +208,8 @@ fun FunPayMainScreen(
         }
     }
 
-    // Re-apply Lite Bot theme & features immediately whenever Lite Bot config changes
-    LaunchedEffect(uiState.liteBotConfig, mainWebView) {
+    // Re-apply Lite Bot theme & features only when theme/feature settings change (not on order scan updates)
+    LaunchedEffect(liteBotRuntimeKey, mainWebView) {
         val wv = mainWebView ?: return@LaunchedEffect
         if (UrlUtils.isFunPayHost(wv.url)) {
             applyFunTopThemeCss(wv, uiState.liteBotConfig)

@@ -615,50 +615,58 @@ object CardinalJsEngine {
 
                         if (chatForm && ((macrosPlugin && macrosPlugin.enabled) || (deliveryPlugin && deliveryPlugin.enabled))) {
                             var bar = document.getElementById('funtop-macros-bar');
-                            if (!bar) {
-                                bar = document.createElement('div');
-                                bar.id = 'funtop-macros-bar';
-                                chatForm.parentNode.insertBefore(bar, chatForm);
-                            }
-                            bar.innerHTML = '';
+                            var barSig = JSON.stringify({
+                                m: (macrosPlugin && macrosPlugin.enabled) ? cfg.chatMacros : [],
+                                d: (deliveryPlugin && deliveryPlugin.enabled) ? cfg.autoDeliveryLots : []
+                            });
+                            if (!bar || bar.getAttribute('data-funtop-bar-sig') !== barSig) {
+                                if (!bar) {
+                                    bar = document.createElement('div');
+                                    bar.id = 'funtop-macros-bar';
+                                    chatForm.parentNode.insertBefore(bar, chatForm);
+                                }
+                                bar.setAttribute('data-funtop-bar-sig', barSig);
+                                bar.innerHTML = '';
 
-                            if (macrosPlugin && macrosPlugin.enabled && cfg.chatMacros) {
-                                cfg.chatMacros.forEach(function(m) {
-                                    var btn = document.createElement('button');
-                                    btn.type = 'button';
-                                    btn.className = 'funtop-macro-chip';
-                                    btn.textContent = m.label;
-                                    btn.addEventListener('click', function() {
-                                        Cardinal.insertMessage(m.message);
-                                        if (window.FunTopBridge) window.FunTopBridge.recordStat('${CardinalPluginsRepository.PLUGIN_CHAT_MACROS}');
+                                if (macrosPlugin && macrosPlugin.enabled && cfg.chatMacros) {
+                                    cfg.chatMacros.forEach(function(m) {
+                                        var btn = document.createElement('button');
+                                        btn.type = 'button';
+                                        btn.className = 'funtop-macro-chip';
+                                        btn.textContent = m.label;
+                                        btn.addEventListener('click', function() {
+                                            Cardinal.insertMessage(m.message);
+                                            if (window.FunTopBridge) window.FunTopBridge.recordStat('${CardinalPluginsRepository.PLUGIN_CHAT_MACROS}');
+                                        });
+                                        bar.appendChild(btn);
                                     });
-                                    bar.appendChild(btn);
-                                });
-                            }
+                                }
 
-                            if (deliveryPlugin && deliveryPlugin.enabled && cfg.autoDeliveryLots) {
-                                cfg.autoDeliveryLots.forEach(function(lot) {
-                                    if (!lot.items || lot.items.length === 0) return;
-                                    var dBtn = document.createElement('button');
-                                    dBtn.type = 'button';
-                                    dBtn.className = 'funtop-macro-chip funtop-macro-chip-delivery';
-                                    dBtn.textContent = '🎁 ' + lot.lotKeyword + ' (' + lot.items.length + ')';
-                                    dBtn.addEventListener('click', function() {
-                                        var nextItem = lot.items[0];
-                                        if (!nextItem) return;
-                                        Cardinal.sendMessage(nextItem);
-                                        Cardinal.log('Автовыдача', 'Выдан товар по лоту «' + lot.lotKeyword + '»', 'SUCCESS');
-                                        if (window.FunTopBridge) {
-                                            window.FunTopBridge.consumeAutoDelivery(lot.lotKeyword, nextItem);
-                                            window.FunTopBridge.recordStat('${CardinalPluginsRepository.PLUGIN_AUTO_DELIVERY}');
-                                        }
-                                        lot.items.shift();
-                                        runChatPlugins();
+                                if (deliveryPlugin && deliveryPlugin.enabled && cfg.autoDeliveryLots) {
+                                    cfg.autoDeliveryLots.forEach(function(lot) {
+                                        if (!lot.items || lot.items.length === 0) return;
+                                        var dBtn = document.createElement('button');
+                                        dBtn.type = 'button';
+                                        dBtn.className = 'funtop-macro-chip funtop-macro-chip-delivery';
+                                        dBtn.textContent = '🎁 ' + lot.lotKeyword + ' (' + lot.items.length + ')';
+                                        dBtn.addEventListener('click', function() {
+                                            var nextItem = lot.items[0];
+                                            if (!nextItem) return;
+                                            Cardinal.sendMessage(nextItem);
+                                            Cardinal.log('Автовыдача', 'Выдан товар по лоту «' + lot.lotKeyword + '»', 'SUCCESS');
+                                            if (window.FunTopBridge) {
+                                                window.FunTopBridge.consumeAutoDelivery(lot.lotKeyword, nextItem);
+                                                window.FunTopBridge.recordStat('${CardinalPluginsRepository.PLUGIN_AUTO_DELIVERY}');
+                                            }
+                                            lot.items.shift();
+                                            bar.removeAttribute('data-funtop-bar-sig');
+                                            runChatPlugins();
+                                        });
+                                        bar.appendChild(dBtn);
                                     });
-                                    bar.appendChild(dBtn);
-                                });
+                                }
+                                if (bar.children.length === 0) bar.remove();
                             }
-                            if (bar.children.length === 0) bar.remove();
                         }
 
                         var messages = document.querySelectorAll('.chat-msg-item, .chat-message');

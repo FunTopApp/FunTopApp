@@ -40,34 +40,31 @@ jobs:
 
       - name: Prepare versioned APK
         run: |
-          VERSION=$(grep 'versionName = ' app/build.gradle.kts | head -n1 | sed -E 's/.*versionName = "([^"]+)".*/\1/')
-          [ -z "$VERSION" ] && VERSION="1.1.1"
-          echo "APP_VERSION=$VERSION" >> $GITHUB_ENV
-          cp app/build/outputs/apk/debug/app-debug.apk "FunTop-v${VERSION}.apk"
+          echo "APP_VERSION=1.1.1" >> $GITHUB_ENV
+          cp app/build/outputs/apk/debug/app-debug.apk "FunTop-v1.1.1.apk"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FunTop-v${{ env.APP_VERSION }}-apk
-          path: FunTop-v*.apk
+          name: FunTop-v1.1.1-apk
+          path: FunTop-v1.1.1.apk
 
       - name: Publish APK to GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v${APP_VERSION}"
-          RELEASE_TITLE="FunTop v${APP_VERSION}"
-          RELEASE_NOTES="Релиз FunTop v${APP_VERSION}:
-          • Плагин AndroidPushSystem v1.1 (пересылка уведомлений с FunPay в шторку Android)
-          • Темы FunPay Lite Bot (Firewatch, Red Moon, Новогодняя, Cyber Frost, Тёмная, Светлая)
-          • Свой фон из галереи и эффект жидкого стекла
-          • Плагины Cardinal (автоподнятие, вечный онлайн, автоответчик, калькулятор комиссии)
-          • Встроенный Discord-стиль мини-браузер для оплат и внешних ссылок"
+          TAG="v1.1.1"
+          RELEASE_TITLE="FunTop v1.1.1"
+          RELEASE_NOTES="Релиз FunTop v1.1.1:
+          • Ускорена прокрутка и рендер WebView (убрано тяжёлое размытие карточек и лишние перерисовки)
+          • Исправлен прозрачный cookie-баннер, перекрывавший каталог игр
+          • Оптимизированы наблюдатели DOM и повторные инъекции плагинов
+          • Плагины Cardinal, AndroidPushSystem и темы Lite Bot (база 1.1)"
 
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "FunTop-v${APP_VERSION}.apk" --clobber
+            gh release upload "$TAG" "FunTop-v1.1.1.apk" --clobber
           else
-            gh release create "$TAG" "FunTop-v${APP_VERSION}.apk" \
+            gh release create "$TAG" "FunTop-v1.1.1.apk" \
               --title "$RELEASE_TITLE" \
               --notes "$RELEASE_NOTES" \
               --latest
