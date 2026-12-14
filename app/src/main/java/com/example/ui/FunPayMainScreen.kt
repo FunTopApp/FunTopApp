@@ -565,6 +565,7 @@ fun FunPayMainScreen(
                     onSetCommissionPercent = viewModel::setLiteBotCommissionPercent,
                     onSetNicknameEffect = viewModel::setLiteBotNicknameEffect,
                     onSetBackgroundDim = viewModel::setLiteBotBackgroundDim,
+                    onSetUseWillPay = viewModel::setLiteBotUseWillPay,
                     onPickCustomWallpaper = { uri ->
                         viewModel.setLiteBotCustomWallpaper(uri) { ok ->
                             showToast(if (ok) "Свой фон установлен" else "Не удалось загрузить картинку")

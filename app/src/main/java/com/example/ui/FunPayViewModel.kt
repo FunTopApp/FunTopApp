@@ -762,6 +762,10 @@ class FunPayViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch { liteBotRepository.setBackgroundDimPercent(percent) }
     }
 
+    fun setLiteBotUseWillPay(enabled: Boolean) {
+        viewModelScope.launch { liteBotRepository.setUseWillPay(enabled) }
+    }
+
     fun setLiteBotCustomWallpaper(uri: Uri, onComplete: (Boolean) -> Unit) {
         viewModelScope.launch(Dispatchers.IO) {
             val saved = runCatching {

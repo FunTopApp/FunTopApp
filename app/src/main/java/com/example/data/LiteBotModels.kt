@@ -241,6 +241,7 @@ data class LiteBotConfigState(
     val nicknameEffect: NicknameEffect = NicknameEffect.NONE,
     val customBackgroundDataUri: String = "",
     val backgroundDimPercent: Int = 45,
+    val useWillPayEnabled: Boolean = true,
     val scannedOrders: List<LiteBotOrderRecord> = emptyList()
 ) {
     val activeFeaturesCount: Int
@@ -254,7 +255,8 @@ data class LiteBotConfigState(
             afterConfirmReplyEnabled,
             reviewAutoReplyEnabled,
             nicknameEffect != NicknameEffect.NONE,
-            customBackgroundDataUri.isNotBlank()
+            customBackgroundDataUri.isNotBlank(),
+            useWillPayEnabled
         ).count { it }
 
     val totalSalesSum: Double

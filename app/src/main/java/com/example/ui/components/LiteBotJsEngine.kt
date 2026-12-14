@@ -29,6 +29,7 @@ object LiteBotJsEngine {
             put("reviewAutoReplyEnabled", config.reviewAutoReplyEnabled)
             put("reviewAutoReplyText", config.reviewAutoReplyText)
             put("commissionPercent", config.commissionPercent)
+            put("useWillPayEnabled", config.useWillPayEnabled)
         }.toString()
 
         val quotedPayload = JSONObject.quote(payload)
@@ -196,6 +197,44 @@ object LiteBotJsEngine {
                             font-size: 18px !important;
                             padding: 2px 5px !important;
                             cursor: pointer !important;
+                        }
+                        #funtop-lite-willpay-wrap {
+                            margin-top: 10px !important;
+                            margin-bottom: 12px !important;
+                        }
+                        .funtop-lite-willpay-lbl {
+                            display: block !important;
+                            font-size: 12px !important;
+                            font-weight: 700 !important;
+                            text-transform: uppercase !important;
+                            color: ` + (lb.isLightTheme ? '#334155' : '#CBD5E1') + ` !important;
+                            margin-bottom: 5px !important;
+                        }
+                        .funtop-lite-willpay-field {
+                            display: flex !important;
+                            align-items: center !important;
+                            background: ` + (lb.isLightTheme ? '#FFFFFF' : 'rgba(9, 18, 30, 0.72)') + ` !important;
+                            border: 1px solid ` + lb.borderHex + ` !important;
+                            border-radius: 6px !important;
+                            padding: 4px 10px !important;
+                        }
+                        .funtop-lite-willpay-input {
+                            width: 100% !important;
+                            min-width: 0 !important;
+                            background: transparent !important;
+                            border: none !important;
+                            outline: none !important;
+                            color: ` + (lb.isLightTheme ? '#0F172A' : '#F8FAFC') + ` !important;
+                            font-size: 14px !important;
+                            font-weight: 600 !important;
+                            padding: 4px 0 !important;
+                        }
+                        .funtop-lite-willpay-unit {
+                            font-size: 13px !important;
+                            font-weight: 700 !important;
+                            color: ` + (lb.isLightTheme ? '#334155' : '#E2E8F0') + ` !important;
+                            margin-left: 8px !important;
+                            white-space: nowrap !important;
                         }
                         ` + (lb.hideBalance ? `
                         .badge-balance, .balances-value, .user-balance, a[href*="/account/balance"] .badge {
@@ -427,6 +466,253 @@ object LiteBotJsEngine {
                                 if (setter) setter.call(reviewTextarea, lb.reviewAutoReplyText);
                                 else reviewTextarea.value = lb.reviewAutoReplyText;
                                 reviewTextarea.dispatchEvent(new Event('input', { bubbles: true }));
+                            }
+                        }
+
+                        // Will Pay ("ЗАПЛАЧУ" / "TO BE PAID" -> auto-calculates quantity into "ПОЛУЧУ" / "amount")
+                        function setNativeInputValue(inputEl, valStr) {
+                            if (!inputEl) return;
+                            var setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+                            if (setter) setter.call(inputEl, valStr);
+                            else inputEl.value = valStr;
+                            inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+                            inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+                            inputEl.dispatchEvent(new Event('keyup', { bubbles: true }));
+                        }
+
+                        function detectNativePayInput(amountInput) {
+                            var direct = document.querySelector('input[name="sum"], input[name="pay"], input[name="payment"], input.calc-sum, .js-calc-sum');
+                            if (direct && direct !== amountInput && direct.type !== 'hidden') return direct;
+
+                            var labels = document.querySelectorAll('label, .control-label, .form-label, .calc-label');
+                            for (var i = 0; i < labels.length; i++) {
+                                var txt = (labels[i].textContent || '').trim().toLowerCase();
+                                if (txt.indexOf('заплачу') !== -1 || txt.indexOf('to be paid') !== -1 ||
+                                    txt.indexOf('i will pay') !== -1 || txt.indexOf('you pay') !== -1 ||
+                                    txt.indexOf('к оплате') !== -1) {
+                                    var grp = labels[i].closest('.form-group, .calc-item, .calc-col, div') || labels[i].parentElement;
+                                    var inp = grp ? grp.querySelector('input[type="text"], input[type="number"], input:not([type="hidden"])') : null;
+                                    if (inp && inp !== amountInput) return inp;
+                                }
+                            }
+
+                            if (amountInput) {
+                                var rowContainer = amountInput.closest('.row, .calc-table, .calc-row, .form-group');
+                                if (rowContainer) {
+                                    var inputs = rowContainer.querySelectorAll('input[type="text"], input[type="number"], input:not([type="hidden"])');
+                                    for (var j = 0; j < inputs.length; j++) {
+                                        var cand = inputs[j];
+                                        var candName = (cand.getAttribute('name') || '').toLowerCase();
+                                        if (cand !== amountInput && cand.id !== 'funtop-willpay-pay' && candName.indexOf('field') === -1) {
+                                            var nearTxt = (rowContainer.textContent || '').toLowerCase();
+                                            if (nearTxt.indexOf('заплачу') !== -1 || nearTxt.indexOf('to be paid') !== -1 ||
+                                                nearTxt.indexOf('i will pay') !== -1 || nearTxt.indexOf('⇄') !== -1) {
+                                                return cand;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            return null;
+                        }
+
+                        function detectCurrency(orderForm) {
+                            var scopeTxt = ((orderForm ? orderForm.textContent : '') || (document.body ? document.body.textContent : '') || '');
+                            var m = scopeTxt.match(/(?:from|от)\s*\d+(?:[.,]\d+)?\s*([₽$€₴])/i) || scopeTxt.match(/\d+(?:[.,]\d+)?\s*([₽$€₴])/);
+                            return m ? m[1] : '₽';
+                        }
+
+                        function detectUnitPrice(orderForm, amountInput) {
+                            if (amountInput) {
+                                var attrPrice = parseFloat((amountInput.getAttribute('data-price') || '').replace(',', '.'));
+                                if (!isNaN(attrPrice) && attrPrice > 0) return attrPrice;
+                            }
+                            var qtyNow = amountInput ? (parseFloat((amountInput.value || '1').replace(',', '.')) || 1) : 1;
+
+                            var hintEls = (orderForm || document).querySelectorAll('.form-control-static, .pull-right, .text-mini, .payment-value, .lot-offer-price, .offer-price, .js-calc-price, label, span, div');
+                            var hintUnitPrice = 0;
+                            for (var i = 0; i < hintEls.length; i++) {
+                                var el = hintEls[i];
+                                if (el.children && el.children.length > 3) continue;
+                                var t = (el.textContent || '').trim();
+                                if (t.length > 80) continue;
+                                var hm = t.match(/(?:from|от)\s*(\d+(?:[\s.,]\d+)?)\s*[₽$€₴]/i);
+                                if (hm) {
+                                    var parsedHint = parseFloat(hm[1].replace(/\s+/g, '').replace(',', '.'));
+                                    if (!isNaN(parsedHint) && parsedHint > 0) {
+                                        var grpEl = el.closest('.form-group') || el.parentElement;
+                                        var parentTxt = (grpEl ? grpEl.textContent : '') || '';
+                                        var divMatch = parentTxt.match(/(?:for|за)\s*(\d+)\s*(?:unit|шт|ед|[a-zа-я])/i);
+                                        var divisor = divMatch ? (parseInt(divMatch[1], 10) || 1) : 1;
+                                        hintUnitPrice = parsedHint / Math.max(divisor, 1);
+                                        break;
+                                    }
+                                }
+                            }
+
+                            var methodOpt = orderForm ? orderForm.querySelector('select[name="method"] option:checked') : null;
+                            if (methodOpt) {
+                                var optAttr = parseFloat((methodOpt.getAttribute('data-price') || methodOpt.getAttribute('data-unit-price') || '').replace(',', '.'));
+                                if (!isNaN(optAttr) && optAttr > 0) return optAttr;
+                                var optTxt = (methodOpt.textContent || '').replace(/\s+/g, '').replace(',', '.');
+                                var om = optTxt.match(/(\d+(?:\.\d+)?)[₽$€₴]?/);
+                                if (om) {
+                                    var optVal = parseFloat(om[1]);
+                                    if (!isNaN(optVal) && optVal > 0) {
+                                        if (hintUnitPrice > 0 && qtyNow >= 10 && optVal <= hintUnitPrice * 2.5) {
+                                            return optVal;
+                                        }
+                                        return optVal / Math.max(qtyNow, 1);
+                                    }
+                                }
+                            }
+
+                            if (hintUnitPrice > 0) return hintUnitPrice;
+
+                            var priceCandEl = document.querySelector('.lot-offer-price, .offer-price, .payment-value');
+                            if (priceCandEl) {
+                                var pm = (priceCandEl.textContent || '').replace(/\s+/g, '').replace(',', '.').match(/(\d+(?:\.\d+)?)/);
+                                if (pm) {
+                                    var pv = parseFloat(pm[1]);
+                                    if (!isNaN(pv) && pv > 0) return pv / Math.max(qtyNow, 1);
+                                }
+                            }
+
+                            var btnEl = orderForm ? orderForm.querySelector('button[type="submit"], .btn-primary, .btn-info') : null;
+                            if (btnEl) {
+                                var bm = (btnEl.textContent || '').replace(/\s+/g, '').replace(',', '.').match(/(\d+(?:\.\d+)?)/);
+                                if (bm) {
+                                    var bv = parseFloat(bm[1]);
+                                    if (!isNaN(bv) && bv > 0) return bv / Math.max(qtyNow, 1);
+                                }
+                            }
+                            return 0;
+                        }
+
+                        function formatCalculatedQty(budget, unitPrice, amountInput) {
+                            if (isNaN(budget) || budget <= 0 || unitPrice <= 0) return '';
+                            var stepAttr = ((amountInput ? amountInput.getAttribute('step') : '') || '').toLowerCase();
+                            var allowDecimals = path.indexOf('/chips') !== -1 || stepAttr === 'any' || stepAttr.indexOf('.') !== -1;
+                            if (allowDecimals) {
+                                var q = budget / unitPrice;
+                                return q > 0 ? String(parseFloat(q.toFixed(2))) : '';
+                            }
+                            return String(Math.max(1, Math.floor(budget / unitPrice)));
+                        }
+
+                        if (!lb.useWillPayEnabled) {
+                            var oldWpWrap = document.getElementById('funtop-lite-willpay-wrap');
+                            if (oldWpWrap) oldWpWrap.remove();
+                        } else if (path.indexOf('/chips') !== -1 || path.indexOf('/lots') !== -1) {
+                            var amountInput = document.querySelector('input[name="amount"], input.calc-amount, .js-calc-amount');
+                            var nativePay = detectNativePayInput(amountInput);
+
+                            if (nativePay && amountInput) {
+                                var oldWrap = document.getElementById('funtop-lite-willpay-wrap');
+                                if (oldWrap) oldWrap.remove();
+
+                                nativePay.readOnly = false;
+                                nativePay.disabled = false;
+                                nativePay.removeAttribute('readonly');
+                                nativePay.removeAttribute('disabled');
+
+                                if (nativePay.getAttribute('data-funtop-wp-bound') !== '1') {
+                                    nativePay.setAttribute('data-funtop-wp-bound', '1');
+                                    var handleNativePayInput = function() {
+                                        if (!window.__funTopLiteBotConfig || !window.__funTopLiteBotConfig.useWillPayEnabled) return;
+                                        var typedRaw = nativePay.value || '';
+                                        var budget = parseFloat(typedRaw.replace(',', '.'));
+                                        if (isNaN(budget) || budget <= 0) return;
+                                        var prevAmt = amountInput.value;
+                                        setTimeout(function() {
+                                            if (amountInput.value !== prevAmt) return;
+                                            var orderForm = amountInput.closest('form') || document;
+                                            var up = detectUnitPrice(orderForm, amountInput);
+                                            if (up <= 0) return;
+                                            var qtyStr = formatCalculatedQty(budget, up, amountInput);
+                                            if (qtyStr) {
+                                                setNativeInputValue(amountInput, qtyStr);
+                                                if ((nativePay.value || '') !== typedRaw) {
+                                                    var setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+                                                    if (setter) setter.call(nativePay, typedRaw);
+                                                    else nativePay.value = typedRaw;
+                                                }
+                                            }
+                                        }, 30);
+                                    };
+                                    nativePay.addEventListener('input', handleNativePayInput);
+                                    nativePay.addEventListener('keyup', handleNativePayInput);
+                                    nativePay.addEventListener('change', handleNativePayInput);
+                                }
+                            } else if (amountInput) {
+                                var orderForm = amountInput.closest('form') || amountInput.parentElement;
+                                var unitPrice = detectUnitPrice(orderForm, amountInput);
+                                var wrap = document.getElementById('funtop-lite-willpay-wrap');
+
+                                if (unitPrice > 0) {
+                                    if (!wrap) {
+                                        var isEnglishPage = ((document.documentElement.lang || '').toLowerCase().indexOf('en') === 0) ||
+                                            ((orderForm ? orderForm.textContent : '').toLowerCase().indexOf('to be received') !== -1) ||
+                                            ((orderForm ? orderForm.textContent : '').toLowerCase().indexOf('payment method') !== -1);
+                                        var payLabel = isEnglishPage ? 'TO BE PAID' : 'ЗАПЛАЧУ';
+                                        var curUnit = detectCurrency(orderForm);
+
+                                        wrap = document.createElement('div');
+                                        wrap.id = 'funtop-lite-willpay-wrap';
+                                        wrap.className = 'form-group';
+                                        wrap.innerHTML =
+                                            '<label class="funtop-lite-willpay-lbl" for="funtop-willpay-pay">' + payLabel + '</label>' +
+                                            '<div class="funtop-lite-willpay-field">' +
+                                                '<input id="funtop-willpay-pay" class="funtop-lite-willpay-input" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00">' +
+                                                '<span class="funtop-lite-willpay-unit">' + curUnit + '</span>' +
+                                            '</div>';
+
+                                        var anchorGrp = amountInput.closest('.form-group') || amountInput;
+                                        anchorGrp.parentNode.insertBefore(wrap, anchorGrp.nextSibling);
+
+                                        var payInp = wrap.querySelector('#funtop-willpay-pay');
+                                        var syncPayFromAmount = function() {
+                                            var up = parseFloat(wrap.getAttribute('data-unit-price') || String(unitPrice)) || unitPrice;
+                                            var q = parseFloat((amountInput.value || '').replace(',', '.'));
+                                            payInp.value = (!isNaN(q) && q > 0 && up > 0) ? (q * up).toFixed(2) : '';
+                                        };
+                                        syncPayFromAmount();
+
+                                        payInp.addEventListener('input', function() {
+                                            var up = parseFloat(wrap.getAttribute('data-unit-price') || String(unitPrice)) || unitPrice;
+                                            var budget = parseFloat((payInp.value || '').replace(',', '.'));
+                                            if (isNaN(budget) || budget <= 0 || up <= 0) return;
+                                            var qtyStr = formatCalculatedQty(budget, up, amountInput);
+                                            if (qtyStr) {
+                                                setNativeInputValue(amountInput, qtyStr);
+                                            }
+                                        });
+
+                                        amountInput.addEventListener('input', function() {
+                                            if (document.activeElement !== payInp) {
+                                                syncPayFromAmount();
+                                            }
+                                        });
+
+                                        var methodSelect = orderForm ? orderForm.querySelector('select[name="method"]') : null;
+                                        if (methodSelect) {
+                                            methodSelect.addEventListener('change', function() {
+                                                setTimeout(function() {
+                                                    var nextPrice = detectUnitPrice(orderForm, amountInput);
+                                                    if (nextPrice > 0) {
+                                                        wrap.setAttribute('data-unit-price', String(nextPrice));
+                                                        if (document.activeElement === payInp) {
+                                                            payInp.dispatchEvent(new Event('input', { bubbles: true }));
+                                                        } else {
+                                                            syncPayFromAmount();
+                                                        }
+                                                    }
+                                                }, 50);
+                                            });
+                                        }
+                                    }
+                                    wrap.setAttribute('data-unit-price', String(unitPrice));
+                                }
                             }
                         }
                     }

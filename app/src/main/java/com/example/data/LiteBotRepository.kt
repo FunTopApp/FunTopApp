@@ -43,6 +43,7 @@ class LiteBotRepository(private val context: Context) {
         val NICKNAME_EFFECT = stringPreferencesKey("lite_nickname_effect")
         val CUSTOM_BG_REVISION = intPreferencesKey("lite_custom_bg_revision")
         val BG_DIM_PERCENT = intPreferencesKey("lite_bg_dim_percent")
+        val USE_WILL_PAY = booleanPreferencesKey("lite_use_will_pay")
         val SCANNED_ORDERS_JSON = stringPreferencesKey("lite_scanned_orders_json")
     }
 
@@ -81,6 +82,7 @@ class LiteBotRepository(private val context: Context) {
             nicknameEffect = NicknameEffect.fromId(prefs[Keys.NICKNAME_EFFECT]),
             customBackgroundDataUri = bgDataUri,
             backgroundDimPercent = (prefs[Keys.BG_DIM_PERCENT] ?: 45).coerceIn(10, 85),
+            useWillPayEnabled = prefs[Keys.USE_WILL_PAY] ?: true,
             scannedOrders = parseOrders(prefs[Keys.SCANNED_ORDERS_JSON].orEmpty())
         )
     }
@@ -170,6 +172,10 @@ class LiteBotRepository(private val context: Context) {
         context.liteBotDataStore.edit {
             it[Keys.BG_DIM_PERCENT] = percent.coerceIn(10, 85)
         }
+    }
+
+    suspend fun setUseWillPay(enabled: Boolean) {
+        context.liteBotDataStore.edit { it[Keys.USE_WILL_PAY] = enabled }
     }
 
     suspend fun mergeScannedOrders(incoming: List<LiteBotOrderRecord>) {

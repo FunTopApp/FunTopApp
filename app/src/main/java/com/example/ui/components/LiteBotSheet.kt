@@ -48,6 +48,7 @@ import androidx.compose.material.icons.rounded.Highlight
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
@@ -116,6 +117,7 @@ fun LiteBotSheet(
     onSetCommissionPercent: (Double) -> Unit,
     onSetNicknameEffect: (NicknameEffect) -> Unit,
     onSetBackgroundDim: (Int) -> Unit,
+    onSetUseWillPay: (Boolean) -> Unit,
     onPickCustomWallpaper: (Uri) -> Unit,
     onClearCustomWallpaper: () -> Unit,
     onNavigateMainUrl: (String) -> Unit,
@@ -233,7 +235,8 @@ fun LiteBotSheet(
                     onSetCommissionPercent = onSetCommissionPercent,
                     onSetHighlightOwnLots = onSetHighlightOwnLots,
                     onSetHideBalance = onSetHideBalance,
-                    onSetCopyOrderId = onSetCopyOrderId
+                    onSetCopyOrderId = onSetCopyOrderId,
+                    onSetUseWillPay = onSetUseWillPay
                 )
                 1 -> LiteBotChatTab(
                     config = config,
@@ -275,7 +278,8 @@ private fun LiteBotThemesTab(
     onSetCommissionPercent: (Double) -> Unit,
     onSetHighlightOwnLots: (Boolean) -> Unit,
     onSetHideBalance: (Boolean) -> Unit,
-    onSetCopyOrderId: (Boolean) -> Unit
+    onSetCopyOrderId: (Boolean) -> Unit,
+    onSetUseWillPay: (Boolean) -> Unit
 ) {
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -505,6 +509,15 @@ private fun LiteBotThemesTab(
                 }
             }
         }
+
+        LiteBotExtensionSwitch(
+            icon = Icons.Rounded.SwapHoriz,
+            title = "Использование функции «Заплачу»",
+            subtitle = "Вводите сумму, которую хотите заплатить — нужное количество подставится автоматически",
+            checked = config.useWillPayEnabled,
+            onCheckedChange = onSetUseWillPay,
+            switchTestTag = "litebot_will_pay_switch"
+        )
 
         LiteBotExtensionSwitch(
             icon = Icons.Rounded.Highlight,
@@ -1042,7 +1055,8 @@ private fun LiteBotExtensionSwitch(
     title: String,
     subtitle: String,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    switchTestTag: String? = null
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -1075,7 +1089,8 @@ private fun LiteBotExtensionSwitch(
             Spacer(modifier = Modifier.width(10.dp))
             Switch(
                 checked = checked,
-                onCheckedChange = onCheckedChange
+                onCheckedChange = onCheckedChange,
+                modifier = if (switchTestTag != null) Modifier.testTag(switchTestTag) else Modifier
             )
         }
     }
