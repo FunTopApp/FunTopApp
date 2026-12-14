@@ -161,9 +161,10 @@ object LiteBotJsEngine {
                         .funtop-lite-real-price {
                             display: block !important;
                             font-size: 11px !important;
+                            line-height: 1.25 !important;
                             color: #34D399 !important;
                             font-weight: 600 !important;
-                            margin-top: 2px !important;
+                            margin-top: 4px !important;
                         }
                         .funtop-lite-copy-id {
                             display: inline-flex !important;
@@ -257,21 +258,25 @@ object LiteBotJsEngine {
                                     }
                                 }
 
-                                if (lb.showRealPrices && path.indexOf('/orders') === -1) {
-                                    var priceEl = row.querySelector('.tc-price');
-                                    if (priceEl) {
-                                        var oldReal = priceEl.querySelector('.funtop-lite-real-price');
-                                        if (oldReal) oldReal.remove();
-                                        var rawPrice = (priceEl.textContent || '').replace(/\s+/g, '').replace(',', '.');
-                                        var numMatch = rawPrice.match(/(\d+(?:\.\d+)?)/);
-                                        if (numMatch) {
-                                            var val = parseFloat(numMatch[1]);
-                                            if (!isNaN(val) && val > 0) {
-                                                var net = (val * (1 - (lb.commissionPercent || 9) / 100)).toFixed(2);
-                                                var span = document.createElement('span');
-                                                span.className = 'funtop-lite-real-price';
-                                                span.textContent = '≈ ' + net + ' чистыми';
-                                                priceEl.appendChild(span);
+                                if (path.indexOf('/orders') === -1) {
+                                    row.querySelectorAll('.funtop-lite-real-price').forEach(function(oldEl) { oldEl.remove(); });
+                                    if (lb.showRealPrices) {
+                                        var priceEl = row.querySelector('.tc-price');
+                                        if (priceEl) {
+                                            var rawPrice = (priceEl.textContent || '').replace(/\s+/g, '').replace(',', '.');
+                                            var numMatch = rawPrice.match(/(\d+(?:\.\d+)?)/);
+                                            if (numMatch) {
+                                                var val = parseFloat(numMatch[1]);
+                                                if (!isNaN(val) && val > 0) {
+                                                    var net = (val * (1 - (lb.commissionPercent || 9) / 100)).toFixed(2);
+                                                    var curMatch = (priceEl.textContent || '').match(/[₽$€₴]/);
+                                                    var cur = curMatch ? (' ' + curMatch[0]) : '';
+                                                    var span = document.createElement('span');
+                                                    span.className = 'funtop-lite-real-price';
+                                                    span.textContent = '≈ ' + net + cur + ' чистыми';
+                                                    var descBox = row.querySelector('.tc-desc') || priceEl;
+                                                    descBox.appendChild(span);
+                                                }
                                             }
                                         }
                                     }

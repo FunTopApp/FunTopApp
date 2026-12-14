@@ -425,6 +425,7 @@ fun applyFunTopThemeCss(
                     document.querySelectorAll('[data-funtop-surface]').forEach(function(el) {
                         el.removeAttribute('data-funtop-surface');
                         el.style.removeProperty('background-color');
+                        el.style.removeProperty('background-image');
                         el.style.removeProperty('border-color');
                         el.style.removeProperty('color');
                     });
@@ -546,6 +547,11 @@ fun applyFunTopThemeCss(
                     .wrapper, .content-wrapper, .page-content, .page-content-full,
                     #content, .content-with-cd, .promo-cd, .promo-games, .promo-games-all,
                     .promo-game-list, .promo-game-list-header, .promo-games-filter,
+                    .showcase, .showcase-header, .showcase-body, .showcase-top, .showcase-controls,
+                    .content-showcase, .cd-showcase, .lot-showcase,
+                    .showcase-filters, .showcase-filters-form, .showcase-filters-wrap,
+                    .showcase-filters-inner, .lot-fields, .filter-block, .filter-box,
+                    .filters, .filters-form, .filters-wrap, .cd-filters, .tc-filters,
                     .container, .container-fluid, .row, main, section, .bg-light, .bg-white {
                         background: $outerBgRule !important;
                         background-color: $outerBgRule !important;
@@ -713,15 +719,28 @@ fun applyFunTopThemeCss(
                     .text-muted, .tc-server, .tc-side, .promo-game-links, small {
                         color: #CBD5E1 !important;
                     }
-                    .btn-primary, .btn-info {
+                    .btn-primary, .btn-info,
+                    .btn-group .btn.active, .showcase-filters .btn.active,
+                    .showcase-filters label.btn.active, .btn-default.active {
                         background: linear-gradient(135deg, $accentHex 0%, $headerStartHex 100%) !important;
                         border-color: $accentBorderHex !important;
                         color: #FFFFFF !important;
                     }
-                    .btn-default, a.btn-default, button.btn-default {
-                        background-color: $panelBgRule !important;
+                    .btn-default, a.btn-default, button.btn-default,
+                    .btn-white, .btn-light, .btn-gray, .btn-grey, .btn-secondary,
+                    .btn-group .btn:not(.active):not(.btn-primary):not(.btn-info):not(.btn-success):not(.btn-danger):not(.btn-warning),
+                    .showcase-filters .btn:not(.active):not(.btn-primary):not(.btn-info):not(.btn-success):not(.btn-danger):not(.btn-warning),
+                    .showcase-filters label.btn:not(.active),
+                    .showcase-filters .checkbox, .showcase-filters .switch,
+                    .lot-field-checkbox, .lot-field-switch, .filter-switch, .form-switch {
+                        background-color: $panelHex !important;
+                        background-image: none !important;
                         border-color: $borderHex !important;
-                        color: #F8FAFC !important;
+                        color: #F1F5F9 !important;
+                    }
+                    .showcase-filters label, .showcase-filters .control-label,
+                    .showcase-filters .checkbox label, .showcase-filters .switch span {
+                        color: #E2E8F0 !important;
                     }
                     #header form, header form, .navbar-form, .navbar-form .form-group, .navbar-form .input-group {
                         background: transparent !important;
@@ -909,6 +928,61 @@ fun applyFunTopThemeCss(
                     } catch (err) {}
                 }
 
+                function fixLightSurfaces() {
+                    try {
+                        var isDocReady = document.readyState === 'complete';
+                        var targets = document.querySelectorAll(
+                            '.wrapper > div, #content, #content > div, #content > div > div, ' +
+                            '.content-with-cd, .content-with-cd > div, .content-with-cd > div > div, ' +
+                            '.container > div, .row > div, .row > div > div, ' +
+                            '[class*="showcase"], [class*="showcase"] div, ' +
+                            '[class*="filter"], [class*="filter"] div, ' +
+                            '[class*="lot"], ' +
+                            '#content form, #content form div, ' +
+                            '.showcase-filters label, .showcase-filters a, .showcase-filters button, ' +
+                            '.btn:not(.btn-primary):not(.btn-info):not(.btn-danger):not(.btn-success):not(.btn-warning):not(.funtop-macro-chip)'
+                        );
+                        var vw = window.innerWidth || 360;
+                        for (var i = 0; i < targets.length; i++) {
+                            var el = targets[i];
+                            if (el.getAttribute('data-funtop-surface') === '1') continue;
+                            if (el.closest('#header, header, .funtop-opaque-banner, .tc-item, .promo-game-item')) continue;
+                            if (el.classList.contains('active') || el.classList.contains('funtop-brand-f')) continue;
+
+                            var rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+                            if (!rect || rect.width < 44 || rect.height < 22) continue;
+
+                            var bg = window.getComputedStyle ? window.getComputedStyle(el).backgroundColor : '';
+                            var m = bg && bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/i);
+                            if (m) {
+                                var r = parseInt(m[1], 10);
+                                var g = parseInt(m[2], 10);
+                                var b = parseInt(m[3], 10);
+                                var a = m[4] !== undefined ? parseFloat(m[4]) : 1;
+                                if (a > 0.35 && r > 175 && g > 175 && b > 175) {
+                                    var isLargeWrapper = el.classList.contains('showcase-filters') ||
+                                        el.tagName === 'FORM' ||
+                                        (rect.width >= vw * 0.85 && rect.height >= 100);
+                                    if (isLargeWrapper) {
+                                        el.style.setProperty('background-color', 'transparent', 'important');
+                                        el.style.setProperty('background-image', 'none', 'important');
+                                    } else {
+                                        el.style.setProperty('background-color', '$panelHex', 'important');
+                                        el.style.setProperty('background-image', 'none', 'important');
+                                        el.style.setProperty('border-color', '$borderHex', 'important');
+                                        el.style.setProperty('color', '#F1F5F9', 'important');
+                                    }
+                                    el.setAttribute('data-funtop-surface', '1');
+                                    continue;
+                                }
+                            }
+                            if (isDocReady) {
+                                el.setAttribute('data-funtop-surface', '1');
+                            }
+                        }
+                    } catch (err) {}
+                }
+
                 function applyAll() {
                     if (document.body && !document.getElementById('funtop-bg-layer')) {
                         var bgLayer = document.createElement('div');
@@ -917,9 +991,17 @@ fun applyFunTopThemeCss(
                     }
                     replaceBrandLogos();
                     dismissCookieWarning();
+                    fixLightSurfaces();
                 }
 
                 applyAll();
+
+                if (!window.__funTopLoadHooked) {
+                    window.__funTopLoadHooked = true;
+                    window.addEventListener('load', function() {
+                        setTimeout(applyAll, 120);
+                    });
+                }
 
                 if (!window.__funTopObserver && document.documentElement) {
                     var scheduledTimer = null;
