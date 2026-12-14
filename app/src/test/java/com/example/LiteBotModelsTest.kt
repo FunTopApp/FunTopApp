@@ -11,10 +11,10 @@ import org.junit.Test
 class LiteBotModelsTest {
 
     @Test
-    fun defaultsToNewYearThemeWithSnowfall() {
+    fun defaultsToNewYearThemeWithPerformanceOptimizedSnowfall() {
         assertEquals(LiteBotTheme.NEW_YEAR, LiteBotTheme.fromId(null))
         assertEquals(LiteBotTheme.NEW_YEAR, LiteBotTheme.fromId("unknown"))
-        assertTrue(LiteBotTheme.NEW_YEAR.defaultSnowfall)
+        assertFalse(LiteBotTheme.NEW_YEAR.defaultSnowfall)
         assertTrue(LiteBotTheme.FIREWATCH.hasScenicWallpaper)
         assertTrue(LiteBotTheme.RED_MOON.hasScenicWallpaper)
         assertFalse(LiteBotTheme.FIREWATCH.defaultSnowfall)

@@ -41,7 +41,7 @@ jobs:
       - name: Prepare versioned APK
         run: |
           VERSION=$(grep 'versionName = ' app/build.gradle.kts | head -n1 | sed -E 's/.*versionName = "([^"]+)".*/\1/')
-          [ -z "$VERSION" ] && VERSION="1.1"
+          [ -z "$VERSION" ] && VERSION="1.1.1"
           echo "APP_VERSION=$VERSION" >> $GITHUB_ENV
           cp app/build/outputs/apk/debug/app-debug.apk "FunTop-v${VERSION}.apk"
 

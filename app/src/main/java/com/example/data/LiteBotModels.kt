@@ -38,7 +38,7 @@ enum class LiteBotTheme(
         accentHex = "#EB1112",
         accentBorderHex = "#FBBF24",
         linkHex = "#60A5FA",
-        defaultSnowfall = true,
+        defaultSnowfall = false,
         hasScenicWallpaper = true,
         isLight = false,
         composeBg = Color(0xFF09121E),
@@ -225,7 +225,7 @@ data class LiteBotOrderRecord(
 
 data class LiteBotConfigState(
     val selectedTheme: LiteBotTheme = LiteBotTheme.NEW_YEAR,
-    val snowfallEnabled: Boolean = true,
+    val snowfallEnabled: Boolean = false,
     val hideBalance: Boolean = false,
     val highlightOwnLots: Boolean = true,
     val showRealPrices: Boolean = true,

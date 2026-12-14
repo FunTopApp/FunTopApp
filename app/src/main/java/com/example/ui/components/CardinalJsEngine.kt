@@ -782,17 +782,16 @@ object CardinalJsEngine {
                     runProfitCalc();
 
                     if (!window.__funTopCardinalObserver && document.documentElement) {
-                        var cardScheduled = false;
+                        var cardTimer = null;
                         window.__funTopCardinalObserver = new MutationObserver(function() {
-                            if (cardScheduled) return;
-                            cardScheduled = true;
-                            window.requestAnimationFrame(function() {
-                                cardScheduled = false;
+                            if (cardTimer) return;
+                            cardTimer = setTimeout(function() {
+                                cardTimer = null;
                                 ensureCardinalMenuItem();
                                 runAndroidPushSystem();
                                 runChatPlugins();
                                 runProfitCalc();
-                            });
+                            }, 400);
                         });
                         window.__funTopCardinalObserver.observe(document.documentElement, {
                             childList: true,

@@ -172,7 +172,7 @@ fun CardinalPluginsSheet(
                         color = Color.White
                     )
                     Text(
-                        text = "Активно: ${config.activeCount} из ${config.plugins.size} • FunTop v1.1",
+                        text = "Активно: ${config.activeCount} из ${config.plugins.size} • FunTop v1.1.1",
                         style = MaterialTheme.typography.labelMedium,
                         color = FrostCyan
                     )

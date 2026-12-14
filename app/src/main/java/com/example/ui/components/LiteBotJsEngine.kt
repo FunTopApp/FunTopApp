@@ -424,14 +424,13 @@ object LiteBotJsEngine {
                     applyLiteBotEnhancements();
 
                     if (!window.__funTopLiteBotObserver && document.documentElement) {
-                        var lbScheduled = false;
+                        var lbTimer = null;
                         window.__funTopLiteBotObserver = new MutationObserver(function() {
-                            if (lbScheduled) return;
-                            lbScheduled = true;
-                            window.requestAnimationFrame(function() {
-                                lbScheduled = false;
+                            if (lbTimer) return;
+                            lbTimer = setTimeout(function() {
+                                lbTimer = null;
                                 applyLiteBotEnhancements();
-                            });
+                            }, 400);
                         });
                         window.__funTopLiteBotObserver.observe(document.documentElement, {
                             childList: true,

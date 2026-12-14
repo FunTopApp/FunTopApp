@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
 import android.os.Message
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.ValueCallback
@@ -54,6 +55,8 @@ fun createConfiguredWebView(
         setBackgroundColor(Color.parseColor("#09121E"))
         isFocusable = true
         isFocusableInTouchMode = true
+        setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        isVerticalScrollBarEnabled = true
     }
 
     if (jsBridge != null) {
@@ -194,14 +197,6 @@ fun createConfiguredWebView(
     webView.webChromeClient = object : WebChromeClient() {
         override fun onProgressChanged(view: WebView?, newProgress: Int) {
             super.onProgressChanged(view, newProgress)
-            if (view != null && newProgress >= 20 && UrlUtils.isFunPayHost(view.url)) {
-                val liteCfg = liteBotConfigProvider?.invoke() ?: LiteBotConfigState()
-                applyFunTopThemeCss(view, liteCfg)
-                cardinalConfigProvider?.invoke()?.let { cfg ->
-                    view.evaluateJavascript(CardinalJsEngine.buildMenuAndPluginsScript(cfg), null)
-                }
-                view.evaluateJavascript(LiteBotJsEngine.buildLiteBotScript(liteCfg), null)
-            }
             callbacksProvider().onProgressChanged(newProgress)
             callbacksProvider().onNavigationStateChanged(
                 view?.canGoBack() ?: false,
@@ -289,6 +284,8 @@ private fun configureWebSettings(
     settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
     settings.allowFileAccess = false
     settings.allowContentAccess = true
+    settings.cacheMode = WebSettings.LOAD_DEFAULT
+    settings.offscreenPreRaster = true
     settings.userAgentString = if (desktopMode) {
         DESKTOP_USER_AGENT
     } else {
@@ -518,6 +515,45 @@ fun applyFunTopThemeCss(
                         $bodyBgImageRule
                         color: #F1F5F9 !important;
                         min-height: 100vh !important;
+                        line-height: 1.45 !important;
+                        -webkit-font-smoothing: antialiased !important;
+                        text-rendering: optimizeLegibility !important;
+                    }
+                    p, span, div, a, li, td, th {
+                        line-height: inherit;
+                    }
+                    /* Rock-solid, completely opaque Cookie Consent Shield (prevents text overlap) */
+                    .cookie-warning, .cookie-banner, .cookies-warning,
+                    [class*="cookie-warning"], [class*="cookie-banner"],
+                    div[id*="cookie-warning"], div[id*="cookie-banner"],
+                    .modal-cookie, .cookies-policy, .cookie-popup,
+                    [class*="cookie-consent"], [class*="consent-banner"],
+                    div[class*="cookie"], div[id*="cookie"] {
+                        background: $panelHex !important;
+                        background-color: $panelHex !important;
+                        border: 1.5px solid $borderHex !important;
+                        border-radius: 16px !important;
+                        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.95) !important;
+                        color: #F8FAFC !important;
+                        z-index: 2147483647 !important;
+                        opacity: 1 !important;
+                        backdrop-filter: none !important;
+                        -webkit-backdrop-filter: none !important;
+                    }
+                    .cookie-warning *, .cookie-banner *, .cookies-warning *,
+                    [class*="cookie-warning"] *, [class*="cookie-banner"] *,
+                    div[id*="cookie-warning"] *, div[id*="cookie-banner"] *,
+                    div[class*="cookie"] * {
+                        color: #F8FAFC !important;
+                    }
+                    .cookie-warning .btn, .cookie-banner .btn,
+                    [class*="cookie-warning"] .btn, [class*="cookie-banner"] .btn,
+                    .cookie-warning button, .cookie-banner button {
+                        background: linear-gradient(135deg, $accentHex 0%, $headerStartHex 100%) !important;
+                        border: 1px solid $accentBorderHex !important;
+                        color: #FFFFFF !important;
+                        font-weight: 700 !important;
+                        border-radius: 10px !important;
                     }
                     .wrapper, .content-wrapper, .page-content, .page-content-full,
                     #content, .content-with-cd, .promo-cd, .promo-games, .promo-games-all,
@@ -783,82 +819,72 @@ fun applyFunTopThemeCss(
                     });
                 }
 
-                function darkenLightSurfaces() {
-                    var nodes = document.querySelectorAll('div, section, nav, ul, li, main, aside, article, table, tr, td, th, form, h1, h2, h3, h4, p, span, label, a');
-                    for (var i = 0; i < nodes.length; i++) {
-                        var el = nodes[i];
-                        var cls = (el.className || '').toString().toLowerCase();
-                        if (cls.indexOf('funtop-') !== -1 || cls.indexOf('btn-primary') !== -1 || cls.indexOf('btn-info') !== -1 || cls.indexOf('btn-success') !== -1 || cls.indexOf('btn-danger') !== -1 || cls.indexOf('badge') !== -1 || cls.indexOf('icon-bar') !== -1 || cls.indexOf('hamburger') !== -1) continue;
-                        if (el.closest('button, .navbar-toggle, a[href*="t.me"], a[href*="telegram"], .promo-cd-tg, .tg-circle')) continue;
-                        if (el.closest('header, #header, .navbar') && !el.closest('.navbar-collapse, .dropdown-menu')) continue;
-                        var existingSurface = el.getAttribute('data-funtop-surface');
-                        if (existingSurface === 'panel') {
-                            el.style.setProperty('background-color', '$cardBgRule', 'important');
-                            el.style.setProperty('border-color', '$borderHex', 'important');
-                        } else if (existingSurface === 'bg') {
-                            el.style.setProperty('background-color', '$outerBgRule', 'important');
-                        }
-                        var cs = window.getComputedStyle(el);
-                        if (!cs) continue;
-                        var bg = cs.backgroundColor;
-                        if (bg && bg.indexOf('rgb') === 0) {
-                            var nums = bg.match(/\d+/g);
-                            if (nums && nums.length >= 3) {
-                                var r = parseInt(nums[0], 10);
-                                var g = parseInt(nums[1], 10);
-                                var b = parseInt(nums[2], 10);
-                                var a = nums.length >= 4 ? parseFloat(nums[3]) : 1;
-                                if (a > 0.2 && r > 175 && g > 175 && b > 175) {
-                                    var isPanel = el.tagName === 'A' || cls.indexOf('counter') !== -1 || cls.indexOf('btn') !== -1 || cls.indexOf('menu') !== -1 || cls.indexOf('collapse') !== -1 || cls.indexOf('panel') !== -1 || cls.indexOf('modal') !== -1 || cls.indexOf('tc') !== -1 || cls.indexOf('card') !== -1;
-                                    el.setAttribute('data-funtop-surface', isPanel ? 'panel' : 'bg');
-                                    el.style.setProperty('background-color', isPanel ? '$cardBgRule' : '$outerBgRule', 'important');
-                                    if (el.tagName === 'A' || cls.indexOf('counter') !== -1) {
-                                        el.style.setProperty('color', '#F1F5F9', 'important');
-                                        el.style.setProperty('border-color', '$borderHex', 'important');
+                function dismissCookieWarning() {
+                    try {
+                        var selectors = [
+                            '.cookie-warning', '.cookie-banner', '.cookies-warning',
+                            '[class*="cookie-warning"]', '[class*="cookie-banner"]',
+                            'div[id*="cookie-warning"]', 'div[id*="cookie-banner"]',
+                            '.modal-cookie', '.cookies-policy', '.cookie-popup',
+                            '[class*="cookie-consent"]', '[class*="consent-banner"]',
+                            'div[class*="cookie"]'
+                        ];
+                        var foundAny = false;
+                        selectors.forEach(function(sel) {
+                            var banners = document.querySelectorAll(sel);
+                            banners.forEach(function(banner) {
+                                foundAny = true;
+                                var btns = banner.querySelectorAll('button, .btn, a');
+                                var clicked = false;
+                                for (var j = 0; j < btns.length; j++) {
+                                    var btn = btns[j];
+                                    var txt = (btn.textContent || '').toLowerCase();
+                                    if (txt.indexOf('принять') !== -1 || txt.indexOf('accept') !== -1 ||
+                                        txt.indexOf('соглас') !== -1 || txt.indexOf('понятно') !== -1 ||
+                                        txt.indexOf('ok') !== -1 || btn.classList.contains('btn-primary')) {
+                                        try { btn.click(); clicked = true; } catch(e) {}
+                                        break;
                                     }
                                 }
-                            }
-                        }
-                        var fg = cs.color;
-                        if (fg && fg.indexOf('rgb') === 0) {
-                            var cnums = fg.match(/\d+/g);
-                            if (cnums && cnums.length >= 3) {
-                                var cr = parseInt(cnums[0], 10);
-                                var cg = parseInt(cnums[1], 10);
-                                var cb = parseInt(cnums[2], 10);
-                                if (cr < 145 && cg < 145 && cb < 145) {
-                                    el.setAttribute('data-funtop-fg', '1');
-                                    el.style.setProperty('color', '#E2E8F0', 'important');
+                                if (!clicked && btns.length > 0) {
+                                    try { btns[0].click(); } catch(e) {}
                                 }
-                            }
+                                try {
+                                    banner.style.setProperty('display', 'none', 'important');
+                                    banner.remove();
+                                } catch(e) {}
+                            });
+                        });
+                        if (foundAny) {
+                            try {
+                                document.cookie = "cookie_accepted=1; path=/; max-age=31536000";
+                                document.cookie = "cookie_consent=1; path=/; max-age=31536000";
+                            } catch(e) {}
                         }
-                    }
+                    } catch(err) {}
                 }
 
                 function applyAll() {
                     replaceBrandLogos();
-                    darkenLightSurfaces();
+                    dismissCookieWarning();
                 }
 
                 applyAll();
+
                 if (!window.__funTopObserver && document.documentElement) {
-                    var scheduled = false;
+                    var scheduledTimer = null;
                     var scheduleApply = function() {
-                        if (scheduled) return;
-                        scheduled = true;
-                        window.requestAnimationFrame(function() {
-                            scheduled = false;
+                        if (scheduledTimer) return;
+                        scheduledTimer = setTimeout(function() {
+                            scheduledTimer = null;
                             applyAll();
-                        });
+                        }, 300);
                     };
                     window.__funTopObserver = new MutationObserver(scheduleApply);
                     window.__funTopObserver.observe(document.documentElement, {
                         childList: true,
-                        subtree: true,
-                        attributes: true,
-                        attributeFilter: ['class', 'style']
+                        subtree: true
                     });
-                    document.addEventListener('click', scheduleApply, true);
                 }
             } catch (e) {}
         })();
