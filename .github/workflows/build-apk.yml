@@ -40,31 +40,31 @@ jobs:
 
       - name: Prepare versioned APK
         run: |
-          echo "APP_VERSION=1.1.2" >> $GITHUB_ENV
-          cp app/build/outputs/apk/debug/app-debug.apk "FunTop-v1.1.2.apk"
+          echo "APP_VERSION=1.1.3" >> $GITHUB_ENV
+          cp app/build/outputs/apk/debug/app-debug.apk "FunTop-v1.1.3.apk"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FunTop-v1.1.2-apk
-          path: FunTop-v1.1.2.apk
+          name: FunTop-v1.1.3-apk
+          path: FunTop-v1.1.3.apk
 
       - name: Publish APK to GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v1.1.2"
-          RELEASE_TITLE="FunTop v1.1.2"
-          RELEASE_NOTES="Релиз FunTop v1.1.2:
-          • Добавлена функция «Заплачу» в Lite Bot (вводите сумму — количество товара подставляется автоматически)
-          • Ускорена прокрутка и рендер WebView (убрано тяжёлое размытие карточек и лишние перерисовки)
-          • Исправлен прозрачный cookie-баннер и светлые фильтры
-          • Плагины Cardinal, AndroidPushSystem и темы Lite Bot (база 1.1)"
+          TAG="v1.1.3"
+          RELEASE_TITLE="FunTop v1.1.3"
+          RELEASE_NOTES="Релиз FunTop v1.1.3:
+          • Исправлена шапка после входа и регистрации (аватарка, стрелка меню, иконка чата и ширина поиска на мобильных экранах)
+          • Исправлено сохранение cookies, сессии и истории открытых страниц при сворачивании/закрытии
+          • Исправлены всплывающие окна OAuth/оплаты и перехват разделов аккаунта
+          • Улучшена функция «Заплачу» и читаемость меню Cardinal в светлой теме"
 
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "FunTop-v1.1.2.apk" --clobber
+            gh release upload "$TAG" "FunTop-v1.1.3.apk" --clobber
           else
-            gh release create "$TAG" "FunTop-v1.1.2.apk" \
+            gh release create "$TAG" "FunTop-v1.1.3.apk" \
               --title "$RELEASE_TITLE" \
               --notes "$RELEASE_NOTES" \
               --latest

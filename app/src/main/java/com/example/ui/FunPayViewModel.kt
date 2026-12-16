@@ -250,6 +250,16 @@ class FunPayViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun onMainUrlVisited(url: String) {
+        _uiState.update {
+            it.copy(
+                mainUrl = url,
+                activeSection = UrlUtils.detectSection(url)
+            )
+        }
+        saveMainUrlSnapshot(url)
+    }
+
     fun onMainNavigationStateUpdate(canGoBack: Boolean, canGoForward: Boolean) {
         _uiState.update {
             it.copy(mainCanGoBack = canGoBack, mainCanGoForward = canGoForward)
@@ -359,6 +369,7 @@ class FunPayViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun closeMiniBrowserCompletely() {
+        runCatching { CookieManager.getInstance().flush() }
         _uiState.update {
             it.copy(
                 miniBrowserMode = MiniBrowserMode.HIDDEN,
@@ -380,6 +391,7 @@ class FunPayViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun closeMiniTab(tabId: String) {
+        runCatching { CookieManager.getInstance().flush() }
         _uiState.update { state ->
             val remaining = state.miniTabs.filterNot { it.id == tabId }
             if (remaining.isEmpty()) {

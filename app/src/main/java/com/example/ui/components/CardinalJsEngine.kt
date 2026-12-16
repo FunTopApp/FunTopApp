@@ -118,21 +118,24 @@ class FunTopJsBridge(
 
     @JavascriptInterface
     fun flushCookies() {
-        runIfFunPayMainThread {
-            runCatching { CookieManager.getInstance().flush() }
-        }
+        runCatching { CookieManager.getInstance().flush() }
     }
 }
 
 object CardinalJsEngine {
 
-    fun buildMenuAndPluginsScript(config: CardinalConfigState): String {
+    fun buildMenuAndPluginsScript(
+        config: CardinalConfigState,
+        isLightTheme: Boolean = false
+    ): String {
         val payload = encodeConfigJson(config)
         val escapedPayloadLiteral = JSONObject.quote(payload)
+        val lightFlag = if (isLightTheme) "true" else "false"
         return """
             (function() {
                 try {
                     var cfg = JSON.parse($escapedPayloadLiteral);
+                    var isLightTheme = $lightFlag;
                     window.__funTopCardinalConfig = cfg;
 
                     // 1. Inject Cardinal Menu Item into FunPay Hamburger Menu (where Login / Help / etc. live)
@@ -271,16 +274,16 @@ object CardinalJsEngine {
                             align-items: center !important;
                             justify-content: space-between !important;
                             gap: 10px !important;
-                            background: linear-gradient(90deg, rgba(235, 17, 18, 0.18), rgba(56, 189, 248, 0.14)) !important;
-                            border: 1px solid rgba(56, 189, 248, 0.35) !important;
+                            background: ` + (isLightTheme ? '#FEF2F2' : 'linear-gradient(90deg, rgba(235, 17, 18, 0.18), rgba(56, 189, 248, 0.14))') + ` !important;
+                            border: 1px solid ` + (isLightTheme ? '#FCA5A5' : 'rgba(56, 189, 248, 0.35)') + ` !important;
                             border-radius: 10px !important;
                             margin: 6px 10px !important;
                             padding: 9px 12px !important;
-                            color: #F8FAFC !important;
+                            color: ` + (isLightTheme ? '#0F172A' : '#F8FAFC') + ` !important;
                             font-weight: 600 !important;
                         }
                         #funtop-plugins-nav-item > a:hover {
-                            background: linear-gradient(90deg, rgba(235, 17, 18, 0.30), rgba(56, 189, 248, 0.25)) !important;
+                            background: ` + (isLightTheme ? '#FEE2E2' : 'linear-gradient(90deg, rgba(235, 17, 18, 0.30), rgba(56, 189, 248, 0.25))') + ` !important;
                         }
                         .funtop-cardinal-badge {
                             display: inline-block !important;

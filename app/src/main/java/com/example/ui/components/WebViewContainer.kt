@@ -34,7 +34,8 @@ class WebViewCallbacks(
     val onOpenExternalOrNewTab: (String) -> Unit,
     val shouldInterceptUrl: (String) -> Boolean,
     val onFileChooserRequest: (ValueCallback<Array<Uri>>) -> Unit,
-    val onLongPressLink: (String) -> Unit
+    val onLongPressLink: (String) -> Unit,
+    val onUrlVisited: (String) -> Unit = {}
 )
 
 @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
@@ -154,7 +155,8 @@ fun createConfiguredWebView(
                 val liteCfg = liteBotConfigProvider?.invoke() ?: LiteBotConfigState()
                 applyFunTopThemeCss(view, liteCfg)
                 cardinalConfigProvider?.invoke()?.let { cfg ->
-                    view.evaluateJavascript(CardinalJsEngine.buildMenuAndPluginsScript(cfg), null)
+                    val isLight = liteCfg.selectedTheme.isLight && liteCfg.customBackgroundDataUri.isBlank()
+                    view.evaluateJavascript(CardinalJsEngine.buildMenuAndPluginsScript(cfg, isLight), null)
                 }
                 view.evaluateJavascript(LiteBotJsEngine.buildLiteBotScript(liteCfg), null)
             }
@@ -171,10 +173,12 @@ fun createConfiguredWebView(
             if (view != null && !url.isNullOrBlank() && view.tag != url && UrlUtils.isFunPayHost(url)) {
                 view.tag = url
                 runCatching { CookieManager.getInstance().flush() }
+                callbacksProvider().onUrlVisited(url)
                 val liteCfg = liteBotConfigProvider?.invoke() ?: LiteBotConfigState()
                 applyFunTopThemeCss(view, liteCfg)
                 cardinalConfigProvider?.invoke()?.let { cfg ->
-                    view.evaluateJavascript(CardinalJsEngine.buildMenuAndPluginsScript(cfg), null)
+                    val isLight = liteCfg.selectedTheme.isLight && liteCfg.customBackgroundDataUri.isBlank()
+                    view.evaluateJavascript(CardinalJsEngine.buildMenuAndPluginsScript(cfg, isLight), null)
                 }
                 view.evaluateJavascript(LiteBotJsEngine.buildLiteBotScript(liteCfg), null)
             }
@@ -214,17 +218,29 @@ fun createConfiguredWebView(
         ): Boolean {
             val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
             val tempWebView = WebView(context)
+            var handled = false
+            fun dispatchPopup(popupUrl: String?) {
+                if (handled || popupUrl.isNullOrBlank()) return
+                handled = true
+                callbacksProvider().onOpenExternalOrNewTab(popupUrl)
+                tempWebView.post {
+                    runCatching {
+                        tempWebView.stopLoading()
+                        tempWebView.destroy()
+                    }
+                }
+            }
             tempWebView.webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(
                     v: WebView?,
                     request: WebResourceRequest?
                 ): Boolean {
-                    val popupUrl = request?.url?.toString()
-                    if (!popupUrl.isNullOrBlank()) {
-                        callbacksProvider().onOpenExternalOrNewTab(popupUrl)
-                    }
-                    tempWebView.destroy()
+                    dispatchPopup(request?.url?.toString())
                     return true
+                }
+
+                override fun onPageStarted(v: WebView?, url: String?, favicon: Bitmap?) {
+                    dispatchPopup(url)
                 }
             }
             transport.webView = tempWebView
@@ -447,28 +463,55 @@ fun applyFunTopThemeCss(
                             position: relative !important;
                             z-index: 40 !important;
                             float: right !important;
-                            margin: 8px 10px 8px 6px !important;
+                            margin: 8px 8px 8px 4px !important;
                             flex-shrink: 0 !important;
+                        }
+                        #header .navbar-toggle.funtop-toggle-user,
+                        header .navbar-toggle.funtop-toggle-user {
+                            display: inline-flex !important;
+                            align-items: center !important;
+                            justify-content: center !important;
+                            gap: 5px !important;
+                            padding: 4px 8px !important;
+                            min-height: 36px !important;
+                        }
+                        .navbar-toggle .user-link-photo,
+                        .navbar-toggle .user-link-photo img,
+                        .navbar-toggle img {
+                            background-color: transparent !important;
+                            border-radius: 50% !important;
+                            display: inline-block !important;
+                            vertical-align: middle !important;
+                        }
+                        .navbar-toggle .caret {
+                            background-color: transparent !important;
+                            width: 0 !important;
+                            height: 0 !important;
+                            display: inline-block !important;
+                            vertical-align: middle !important;
+                            border-top: 5px solid currentColor !important;
+                            border-right: 4px solid transparent !important;
+                            border-left: 4px solid transparent !important;
                         }
                         @media (max-width: 767px) {
                             #header .navbar-brand, header .navbar-brand {
-                                padding: 10px 6px 10px 8px !important;
-                                margin-right: 4px !important;
-                                max-width: 132px !important;
+                                padding: 12px 4px 12px 8px !important;
+                                margin-right: 2px !important;
+                                max-width: 112px !important;
                                 overflow: hidden !important;
                             }
                             .funtop-brand-badge {
-                                font-size: 15px !important;
-                                gap: 5px !important;
+                                font-size: 14px !important;
+                                gap: 4px !important;
                                 padding: 0 !important;
                             }
                             .funtop-brand-f {
-                                width: 20px !important;
-                                height: 20px !important;
-                                font-size: 12px !important;
+                                width: 19px !important;
+                                height: 19px !important;
+                                font-size: 11px !important;
                                 border-radius: 6px !important;
                             }
-                            .funtop-brand-snow { font-size: 12px !important; }
+                            .funtop-brand-snow { font-size: 11px !important; }
                         }
                         .funtop-brand-badge {
                             display: inline-flex !important; align-items: center !important; gap: 6px !important;
@@ -484,8 +527,20 @@ fun applyFunTopThemeCss(
                         .funtop-brand-top { color: #2563EB !important; }
                         .funtop-brand-snow { color: #0284C7 !important; font-size: 14px !important; }
                     `;
+                    function styleLightNavbarToggle() {
+                        try {
+                            document.querySelectorAll('#header .navbar-toggle, header .navbar-toggle').forEach(function(btn) {
+                                if (btn.querySelector('img, .user-link-photo')) {
+                                    btn.classList.add('funtop-toggle-user');
+                                } else {
+                                    btn.classList.remove('funtop-toggle-user');
+                                }
+                            });
+                        } catch (e) {}
+                    }
                     function fixLightHeaderOverlap() {
                         try {
+                            styleLightNavbarToggle();
                             var header = document.getElementById('header') || document.querySelector('header, .navbar');
                             if (!header) return;
                             var toggle = header.querySelector('.navbar-toggle');
@@ -898,20 +953,59 @@ fun applyFunTopThemeCss(
                         position: relative !important;
                         z-index: 40 !important;
                         float: right !important;
-                        margin: 8px 10px 8px 6px !important;
+                        margin: 8px 8px 8px 4px !important;
                         flex-shrink: 0 !important;
                     }
+                    #header .navbar-toggle.funtop-toggle-user,
+                    header .navbar-toggle.funtop-toggle-user {
+                        display: inline-flex !important;
+                        align-items: center !important;
+                        justify-content: center !important;
+                        gap: 5px !important;
+                        padding: 4px 8px !important;
+                        min-height: 36px !important;
+                    }
                     .navbar-toggle .icon-bar,
-                    .navbar-toggle span,
                     .hamburger-inner, .hamburger-inner::before, .hamburger-inner::after {
                         background-color: #FFFFFF !important;
                     }
-                    .navbar-toggle svg, .navbar-toggle svg path,
-                    #header button svg, #header button svg path,
-                    header button svg, header button svg path {
-                        fill: #FFFFFF !important;
-                        stroke: #FFFFFF !important;
-                        color: #FFFFFF !important;
+                    .navbar-toggle .user-link-photo,
+                    .navbar-toggle .user-link-photo img,
+                    .navbar-toggle img {
+                        background-color: transparent !important;
+                        border-radius: 50% !important;
+                        display: inline-block !important;
+                        vertical-align: middle !important;
+                    }
+                    .navbar-toggle .caret {
+                        background-color: transparent !important;
+                        width: 0 !important;
+                        height: 0 !important;
+                        display: inline-block !important;
+                        vertical-align: middle !important;
+                        border-top: 5px solid #FFFFFF !important;
+                        border-right: 4px solid transparent !important;
+                        border-left: 4px solid transparent !important;
+                    }
+                    #header .navbar-header a:not(.navbar-brand),
+                    header .navbar-header a:not(.navbar-brand) {
+                        color: #E2E8F0 !important;
+                        background-color: transparent !important;
+                    }
+                    #header svg path[fill="none"], header svg path[fill="none"] {
+                        fill: none !important;
+                    }
+                    #header button svg, header button svg,
+                    #header .navbar-header a svg, header .navbar-header a svg {
+                        color: #E2E8F0 !important;
+                    }
+                    #header svg [fill]:not([fill="none"]):not([fill="white"]):not([fill="#fff"]):not([fill="#ffffff" i]),
+                    header svg [fill]:not([fill="none"]):not([fill="white"]):not([fill="#fff"]):not([fill="#ffffff" i]) {
+                        fill: #E2E8F0 !important;
+                    }
+                    #header svg [stroke]:not([stroke="none"]):not([stroke="white"]):not([stroke="#fff"]):not([stroke="#ffffff" i]),
+                    header svg [stroke]:not([stroke="none"]):not([stroke="white"]):not([stroke="#fff"]):not([stroke="#ffffff" i]) {
+                        stroke: #E2E8F0 !important;
                     }
                     footer, #footer, .footer {
                         background-color: $cardBgRule !important;
@@ -958,24 +1052,29 @@ fun applyFunTopThemeCss(
                     }
                     @media (max-width: 767px) {
                         #header .navbar-brand, header .navbar-brand {
-                            padding: 10px 6px 10px 8px !important;
-                            margin-right: 4px !important;
-                            max-width: 132px !important;
+                            padding: 12px 4px 12px 8px !important;
+                            margin-right: 2px !important;
+                            max-width: 112px !important;
                             overflow: hidden !important;
                         }
+                        #header .navbar-form input, #header input.search-input {
+                            padding-left: 8px !important;
+                            padding-right: 26px !important;
+                            font-size: 13px !important;
+                        }
                         .funtop-brand-badge {
-                            font-size: 15px !important;
-                            gap: 5px !important;
+                            font-size: 14px !important;
+                            gap: 4px !important;
                             padding: 0 !important;
                         }
                         .funtop-brand-f {
-                            width: 20px !important;
-                            height: 20px !important;
-                            font-size: 12px !important;
+                            width: 19px !important;
+                            height: 19px !important;
+                            font-size: 11px !important;
                             border-radius: 6px !important;
                         }
                         .funtop-brand-snow {
-                            font-size: 12px !important;
+                            font-size: 11px !important;
                         }
                     }
                 `;
@@ -1034,8 +1133,21 @@ fun applyFunTopThemeCss(
                     });
                 }
 
+                function styleNavbarToggle() {
+                    try {
+                        document.querySelectorAll('#header .navbar-toggle, header .navbar-toggle').forEach(function(btn) {
+                            if (btn.querySelector('img, .user-link-photo')) {
+                                btn.classList.add('funtop-toggle-user');
+                            } else {
+                                btn.classList.remove('funtop-toggle-user');
+                            }
+                        });
+                    } catch (e) {}
+                }
+
                 function fixHeaderOverlap() {
                     try {
+                        styleNavbarToggle();
                         var header = document.getElementById('header') || document.querySelector('header, .navbar');
                         if (!header) return;
                         var toggle = header.querySelector('.navbar-toggle');

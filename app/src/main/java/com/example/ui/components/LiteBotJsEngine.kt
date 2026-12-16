@@ -536,7 +536,7 @@ object LiteBotJsEngine {
                                 if (el.children && el.children.length > 3) continue;
                                 var t = (el.textContent || '').trim();
                                 if (t.length > 80) continue;
-                                var hm = t.match(/(?:from|от)\s*(\d+(?:[\s.,]\d+)?)\s*[₽$€₴]/i);
+                                var hm = t.match(/(?:from|от)\s*[₽$€₴]?\s*(\d+(?:[\s.,]\d+)?)/i);
                                 if (hm) {
                                     var parsedHint = parseFloat(hm[1].replace(/\s+/g, '').replace(',', '.'));
                                     if (!isNaN(parsedHint) && parsedHint > 0) {
@@ -643,6 +643,14 @@ object LiteBotJsEngine {
                                     nativePay.addEventListener('input', handleNativePayInput);
                                     nativePay.addEventListener('keyup', handleNativePayInput);
                                     nativePay.addEventListener('change', handleNativePayInput);
+                                    var nativeForm = amountInput.closest('form') || document;
+                                    var nativeMethodSel = nativeForm.querySelector('select[name="method"]');
+                                    if (nativeMethodSel && nativeMethodSel.getAttribute('data-funtop-wp-msel') !== '1') {
+                                        nativeMethodSel.setAttribute('data-funtop-wp-msel', '1');
+                                        nativeMethodSel.addEventListener('change', function() {
+                                            setTimeout(handleNativePayInput, 60);
+                                        });
+                                    }
                                 }
                             } else if (amountInput) {
                                 var orderForm = amountInput.closest('form') || amountInput.parentElement;
@@ -667,7 +675,7 @@ object LiteBotJsEngine {
                                                 '<span class="funtop-lite-willpay-unit">' + curUnit + '</span>' +
                                             '</div>';
 
-                                        var anchorGrp = amountInput.closest('.form-group') || amountInput;
+                                        var anchorGrp = amountInput.closest('.form-group') || amountInput.closest('.input-group') || amountInput;
                                         anchorGrp.parentNode.insertBefore(wrap, anchorGrp.nextSibling);
 
                                         var payInp = wrap.querySelector('#funtop-willpay-pay');

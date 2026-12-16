@@ -85,7 +85,10 @@ object UrlUtils {
             path.contains("/payment") ||
             path.contains("/checkout") ||
             path.contains("/invoice")
-        if (paymentPath) return true
+        if (paymentPath) {
+            if (isFunPayHost(url) && path.startsWith("/account")) return false
+            return true
+        }
 
         return query.contains("payment_id=") || query.contains("pay_id=")
     }

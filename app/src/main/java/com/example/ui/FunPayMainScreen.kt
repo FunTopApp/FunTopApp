@@ -152,7 +152,12 @@ fun FunPayMainScreen(
     val requestFileChooser: (ValueCallback<Array<Uri>>) -> Unit = { callback ->
         pendingFileCallback?.onReceiveValue(null)
         pendingFileCallback = callback
-        fileChooserLauncher.launch(arrayOf("image/*", "*/*"))
+        runCatching {
+            fileChooserLauncher.launch(arrayOf("image/*", "*/*"))
+        }.onFailure {
+            pendingFileCallback?.onReceiveValue(null)
+            pendingFileCallback = null
+        }
     }
 
     // Clean up closed mini-browser WebViews
@@ -207,11 +212,13 @@ fun FunPayMainScreen(
     }
 
     // Re-apply Cardinal plugins script only when functional plugin settings change (not on log/stat updates)
-    LaunchedEffect(cardinalRuntimeKey, mainWebView) {
+    LaunchedEffect(cardinalRuntimeKey, uiState.liteBotConfig.selectedTheme, uiState.liteBotConfig.customBackgroundDataUri, mainWebView) {
         val wv = mainWebView ?: return@LaunchedEffect
         if (UrlUtils.isFunPayHost(wv.url)) {
+            val isLight = uiState.liteBotConfig.selectedTheme.isLight &&
+                uiState.liteBotConfig.customBackgroundDataUri.isBlank()
             wv.evaluateJavascript(
-                CardinalJsEngine.buildMenuAndPluginsScript(uiState.cardinalConfig),
+                CardinalJsEngine.buildMenuAndPluginsScript(uiState.cardinalConfig, isLight),
                 null
             )
         }
@@ -380,7 +387,8 @@ fun FunPayMainScreen(
                                             }
                                         },
                                         onFileChooserRequest = requestFileChooser,
-                                        onLongPressLink = { url -> longPressLinkUrl = url }
+                                        onLongPressLink = { url -> longPressLinkUrl = url },
+                                        onUrlVisited = viewModel::onMainUrlVisited
                                     )
                                 },
                                 jsBridge = funTopJsBridge,
