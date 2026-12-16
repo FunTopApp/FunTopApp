@@ -536,6 +536,15 @@ fun applyFunTopThemeCss(
                                     btn.classList.remove('funtop-toggle-user');
                                 }
                             });
+                            document.querySelectorAll('#header input[placeholder], header input[placeholder], .navbar-form input[placeholder], input.search-input[placeholder]').forEach(function(inp) {
+                                var ph = (inp.getAttribute('placeholder') || '').trim();
+                                var low = ph.toLowerCase();
+                                if (low.indexOf('поиск по') === 0) {
+                                    inp.setAttribute('placeholder', 'Поиск');
+                                } else if (low.indexOf('search among') === 0 || low.indexOf('search by') === 0 || low.indexOf('search in') === 0) {
+                                    inp.setAttribute('placeholder', 'Search');
+                                }
+                            });
                         } catch (e) {}
                     }
                     function fixLightHeaderOverlap() {
@@ -1140,6 +1149,15 @@ fun applyFunTopThemeCss(
                                 btn.classList.add('funtop-toggle-user');
                             } else {
                                 btn.classList.remove('funtop-toggle-user');
+                            }
+                        });
+                        document.querySelectorAll('#header input[placeholder], header input[placeholder], .navbar-form input[placeholder], input.search-input[placeholder]').forEach(function(inp) {
+                            var ph = (inp.getAttribute('placeholder') || '').trim();
+                            var low = ph.toLowerCase();
+                            if (low.indexOf('поиск по') === 0) {
+                                inp.setAttribute('placeholder', 'Поиск');
+                            } else if (low.indexOf('search among') === 0 || low.indexOf('search by') === 0 || low.indexOf('search in') === 0) {
+                                inp.setAttribute('placeholder', 'Search');
                             }
                         });
                     } catch (e) {}
