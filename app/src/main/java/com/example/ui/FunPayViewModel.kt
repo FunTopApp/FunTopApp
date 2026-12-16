@@ -4,6 +4,7 @@ import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.webkit.CookieManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AppSettings
@@ -241,6 +242,14 @@ class FunPayViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun saveMainUrlSnapshot(url: String?) {
+        if (!url.isNullOrBlank()) {
+            viewModelScope.launch {
+                repository.saveLastMainUrl(url)
+            }
+        }
+    }
+
     fun onMainNavigationStateUpdate(canGoBack: Boolean, canGoForward: Boolean) {
         _uiState.update {
             it.copy(mainCanGoBack = canGoBack, mainCanGoForward = canGoForward)
@@ -311,6 +320,7 @@ class FunPayViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun completeMiniTabReturnToMain(tabId: String, funPayUrl: String) {
+        runCatching { CookieManager.getInstance().flush() }
         closeMiniTab(tabId)
         loadMainUrl(funPayUrl)
     }

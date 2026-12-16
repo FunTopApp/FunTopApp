@@ -122,6 +122,7 @@ fun createConfiguredWebView(
                 return true
             }
             if (request.isForMainFrame && callbacksProvider().shouldInterceptUrl(targetUrl)) {
+                runCatching { CookieManager.getInstance().flush() }
                 return true
             }
             return false
@@ -129,6 +130,7 @@ fun createConfiguredWebView(
 
         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
             super.onPageStarted(view, url, favicon)
+            runCatching { CookieManager.getInstance().flush() }
             if (!url.isNullOrBlank()) {
                 view?.tag = url
                 callbacksProvider().onPageStarted(url)
@@ -145,7 +147,7 @@ fun createConfiguredWebView(
 
         override fun onPageFinished(view: WebView?, url: String?) {
             super.onPageFinished(view, url)
-            CookieManager.getInstance().flush()
+            runCatching { CookieManager.getInstance().flush() }
             val finalUrl = url ?: view?.url.orEmpty()
             if (view != null && UrlUtils.isFunPayHost(finalUrl)) {
                 view.tag = finalUrl
@@ -168,6 +170,7 @@ fun createConfiguredWebView(
             super.doUpdateVisitedHistory(view, url, isReload)
             if (view != null && !url.isNullOrBlank() && view.tag != url && UrlUtils.isFunPayHost(url)) {
                 view.tag = url
+                runCatching { CookieManager.getInstance().flush() }
                 val liteCfg = liteBotConfigProvider?.invoke() ?: LiteBotConfigState()
                 applyFunTopThemeCss(view, liteCfg)
                 cardinalConfigProvider?.invoke()?.let { cfg ->
@@ -440,6 +443,33 @@ fun applyFunTopThemeCss(
                         (document.head || document.documentElement).appendChild(lightBrand);
                     }
                     lightBrand.textContent = `
+                        #header .navbar-toggle, header .navbar-toggle, .navbar-default .navbar-toggle {
+                            position: relative !important;
+                            z-index: 40 !important;
+                            float: right !important;
+                            margin: 8px 10px 8px 6px !important;
+                            flex-shrink: 0 !important;
+                        }
+                        @media (max-width: 767px) {
+                            #header .navbar-brand, header .navbar-brand {
+                                padding: 10px 6px 10px 8px !important;
+                                margin-right: 4px !important;
+                                max-width: 132px !important;
+                                overflow: hidden !important;
+                            }
+                            .funtop-brand-badge {
+                                font-size: 15px !important;
+                                gap: 5px !important;
+                                padding: 0 !important;
+                            }
+                            .funtop-brand-f {
+                                width: 20px !important;
+                                height: 20px !important;
+                                font-size: 12px !important;
+                                border-radius: 6px !important;
+                            }
+                            .funtop-brand-snow { font-size: 12px !important; }
+                        }
                         .funtop-brand-badge {
                             display: inline-flex !important; align-items: center !important; gap: 6px !important;
                             font-family: system-ui, -apple-system, sans-serif !important;
@@ -454,6 +484,96 @@ fun applyFunTopThemeCss(
                         .funtop-brand-top { color: #2563EB !important; }
                         .funtop-brand-snow { color: #0284C7 !important; font-size: 14px !important; }
                     `;
+                    function fixLightHeaderOverlap() {
+                        try {
+                            var header = document.getElementById('header') || document.querySelector('header, .navbar');
+                            if (!header) return;
+                            var toggle = header.querySelector('.navbar-toggle');
+                            if (!toggle || !toggle.getBoundingClientRect) return;
+                            var tRect = toggle.getBoundingClientRect();
+                            if (tRect.width <= 0 || tRect.height <= 0) return;
+                            var vw = window.innerWidth || document.documentElement.clientWidth || 360;
+                            var rawItems = Array.prototype.slice.call(header.querySelectorAll(
+                                '.navbar-brand, .navbar-header > a, .navbar-header > div, .navbar-header > span, ' +
+                                '.navbar-header > button, .user-link, .user-link-photo, a[href*="/chat"], ' +
+                                'a[href*="/users/"], a[href*="/orders"], .menu-item-chat, .menu-item-notifications'
+                            ));
+                            var items = rawItems.filter(function(el) {
+                                if (el === toggle || el.contains(toggle) || toggle.contains(el)) return false;
+                                if (el.closest('.navbar-collapse, .dropdown-menu')) return false;
+                                var r = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+                                return r && r.width > 0 && r.height > 0 && r.width < vw * 0.7;
+                            }).sort(function(a, b) {
+                                return b.getBoundingClientRect().right - a.getBoundingClientRect().right;
+                            });
+                            var safeRightLimit = tRect.left - 6;
+                            for (var i = 0; i < items.length; i++) {
+                                var el = items[i];
+                                var r = el.getBoundingClientRect();
+                                var sameRow = Math.abs((r.top + r.height / 2) - (tRect.top + tRect.height / 2)) < 28;
+                                if (sameRow && r.right > safeRightLimit && r.left < tRect.right + 4) {
+                                    var cs = window.getComputedStyle ? window.getComputedStyle(el) : null;
+                                    if (cs && cs.position === 'absolute') {
+                                        var nextRight = Math.max(54, Math.ceil(vw - safeRightLimit));
+                                        el.style.setProperty('right', nextRight + 'px', 'important');
+                                        safeRightLimit = Math.min(safeRightLimit, vw - nextRight - r.width - 6);
+                                    } else if (el.classList.contains('navbar-brand')) {
+                                        var maxW = Math.max(68, Math.floor(safeRightLimit - r.left - 6));
+                                        el.style.setProperty('max-width', maxW + 'px', 'important');
+                                        el.style.setProperty('overflow', 'hidden', 'important');
+                                    } else {
+                                        var shift = Math.ceil(r.right - safeRightLimit);
+                                        if (shift > 0 && shift < 140) {
+                                            el.style.setProperty('transform', 'translateX(-' + shift + 'px)', 'important');
+                                            safeRightLimit = Math.min(safeRightLimit, r.left - shift - 6);
+                                        }
+                                    }
+                                }
+                            }
+                        } catch (e) {}
+                    }
+                    fixLightHeaderOverlap();
+                    if (!window.__funTopLightResizeHooked) {
+                        window.__funTopLightResizeHooked = true;
+                        window.addEventListener('resize', function() {
+                            setTimeout(fixLightHeaderOverlap, 100);
+                        });
+                    }
+                    if (!window.__funTopCookieHooked) {
+                        window.__funTopCookieHooked = true;
+                        document.addEventListener('submit', function() {
+                            setTimeout(function() {
+                                if (window.FunTopBridge && window.FunTopBridge.flushCookies) window.FunTopBridge.flushCookies();
+                            }, 350);
+                        }, true);
+                        if (window.fetch) {
+                            var origFetch = window.fetch;
+                            window.fetch = function(input) {
+                                var urlStr = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
+                                var p = origFetch.apply(this, arguments);
+                                if (urlStr && (urlStr.indexOf('/account') !== -1 || urlStr.indexOf('/login') !== -1 ||
+                                    urlStr.indexOf('/register') !== -1 || urlStr.indexOf('/lots') !== -1)) {
+                                    p.then(function() {
+                                        if (window.FunTopBridge && window.FunTopBridge.flushCookies) window.FunTopBridge.flushCookies();
+                                    }).catch(function() {});
+                                }
+                                return p;
+                            };
+                        }
+                        if (window.XMLHttpRequest && window.XMLHttpRequest.prototype) {
+                            var origSend = window.XMLHttpRequest.prototype.send;
+                            window.XMLHttpRequest.prototype.send = function() {
+                                this.addEventListener('loadend', function() {
+                                    var rUrl = this.responseURL || '';
+                                    if (rUrl.indexOf('/account') !== -1 || rUrl.indexOf('/login') !== -1 ||
+                                        rUrl.indexOf('/register') !== -1 || rUrl.indexOf('/lots') !== -1) {
+                                        if (window.FunTopBridge && window.FunTopBridge.flushCookies) window.FunTopBridge.flushCookies();
+                                    }
+                                });
+                                return origSend.apply(this, arguments);
+                            };
+                        }
+                    }
                 } catch (e) {}
             })();
         """.trimIndent()
@@ -608,8 +728,9 @@ fun applyFunTopThemeCss(
                         border-bottom: none !important;
                         box-shadow: 0 3px 18px rgba(0, 0, 0, 0.48) !important;
                     }
-                    .navbar-collapse, .navbar-default .navbar-collapse, .navbar-nav,
-                    .navbar-nav > li, .navbar-nav > li > a,
+                    .navbar-collapse, .navbar-default .navbar-collapse,
+                    .navbar-collapse .navbar-nav,
+                    .navbar-collapse .navbar-nav > li, .navbar-collapse .navbar-nav > li > a,
                     .navbar-default .navbar-nav > .open > a,
                     .navbar-default .navbar-nav > .open > a:focus,
                     .navbar-default .navbar-nav > .open > a:hover,
@@ -619,6 +740,10 @@ fun applyFunTopThemeCss(
                         $backdropRule
                         border-color: $borderHex !important;
                         color: #F1F5F9 !important;
+                    }
+                    #header .navbar-header > a, #header .navbar-header > div > a {
+                        background-color: transparent !important;
+                        border-color: transparent !important;
                     }
                     .dropdown-menu > li > a:hover, .navbar-nav > li > a:hover {
                         background-color: $panelBgRule !important;
@@ -763,12 +888,18 @@ fun applyFunTopThemeCss(
                         box-shadow: none !important;
                         color: #E2E8F0 !important;
                     }
+                    #header .navbar-toggle, header .navbar-toggle, .navbar-default .navbar-toggle,
                     .navbar-toggle, .navbar-toggle:focus, .navbar-toggle:hover,
                     #header button.navbar-toggle {
                         background-color: $panelHex !important;
                         border: 1px solid $borderHex !important;
                         border-radius: 8px !important;
                         color: #FFFFFF !important;
+                        position: relative !important;
+                        z-index: 40 !important;
+                        float: right !important;
+                        margin: 8px 10px 8px 6px !important;
+                        flex-shrink: 0 !important;
                     }
                     .navbar-toggle .icon-bar,
                     .navbar-toggle span,
@@ -825,6 +956,28 @@ fun applyFunTopThemeCss(
                         color: $accentBorderHex !important;
                         font-size: 14px !important;
                     }
+                    @media (max-width: 767px) {
+                        #header .navbar-brand, header .navbar-brand {
+                            padding: 10px 6px 10px 8px !important;
+                            margin-right: 4px !important;
+                            max-width: 132px !important;
+                            overflow: hidden !important;
+                        }
+                        .funtop-brand-badge {
+                            font-size: 15px !important;
+                            gap: 5px !important;
+                            padding: 0 !important;
+                        }
+                        .funtop-brand-f {
+                            width: 20px !important;
+                            height: 20px !important;
+                            font-size: 12px !important;
+                            border-radius: 6px !important;
+                        }
+                        .funtop-brand-snow {
+                            font-size: 12px !important;
+                        }
+                    }
                 `;
                 if (style.textContent !== nextCss) {
                     style.textContent = nextCss;
@@ -835,7 +988,7 @@ fun applyFunTopThemeCss(
 
                 function replaceBrandLogos() {
                     var candidates = document.querySelectorAll(
-                        '.navbar-brand, a.logo, .logo, .header-logo, .navbar-header > a, #header a, header a'
+                        '.navbar-brand, a.logo, .logo, .header-logo, .navbar-header > a.navbar-brand'
                     );
                     candidates.forEach(function(el) {
                         var snowEl = el.querySelector('.funtop-brand-snow');
@@ -848,10 +1001,16 @@ fun applyFunTopThemeCss(
                         if (rect && rect.top > 120) return;
 
                         var cls = (el.className || '').toString().toLowerCase();
-                        if (cls.indexOf('toggle') !== -1 || cls.indexOf('btn') !== -1 || cls.indexOf('menu') !== -1 || cls.indexOf('search') !== -1) return;
+                        if (cls.indexOf('toggle') !== -1 || cls.indexOf('btn') !== -1 ||
+                            cls.indexOf('menu') !== -1 || cls.indexOf('search') !== -1 ||
+                            cls.indexOf('user') !== -1 || cls.indexOf('avatar') !== -1 ||
+                            cls.indexOf('badge') !== -1) return;
                         if (el.hasAttribute('data-toggle') || el.hasAttribute('data-bs-toggle')) return;
 
                         var rawHref = (el.getAttribute('href') || '').trim().toLowerCase();
+                        if (rawHref.indexOf('/users/') !== -1 || rawHref.indexOf('/chat') !== -1 ||
+                            rawHref.indexOf('/orders') !== -1 || rawHref.indexOf('/account') !== -1) return;
+
                         var normalizedPath = '';
                         try {
                             normalizedPath = new URL(el.href, window.location.origin).pathname.toLowerCase();
@@ -873,6 +1032,57 @@ fun applyFunTopThemeCss(
                             el.innerHTML = '<span class="funtop-brand-badge"><span class="funtop-brand-f">F</span><span>Fun<span class="funtop-brand-top">Top</span></span><span class="funtop-brand-snow">$brandIcon</span></span>';
                         }
                     });
+                }
+
+                function fixHeaderOverlap() {
+                    try {
+                        var header = document.getElementById('header') || document.querySelector('header, .navbar');
+                        if (!header) return;
+                        var toggle = header.querySelector('.navbar-toggle');
+                        if (!toggle || !toggle.getBoundingClientRect) return;
+                        var tRect = toggle.getBoundingClientRect();
+                        if (tRect.width <= 0 || tRect.height <= 0) return;
+                        var vw = window.innerWidth || document.documentElement.clientWidth || 360;
+
+                        var rawItems = Array.prototype.slice.call(header.querySelectorAll(
+                            '.navbar-brand, .navbar-header > a, .navbar-header > div, .navbar-header > span, ' +
+                            '.navbar-header > button, .user-link, .user-link-photo, a[href*="/chat"], ' +
+                            'a[href*="/users/"], a[href*="/orders"], .menu-item-chat, .menu-item-notifications'
+                        ));
+                        var items = rawItems.filter(function(el) {
+                            if (el === toggle || el.contains(toggle) || toggle.contains(el)) return false;
+                            if (el.closest('.navbar-collapse, .dropdown-menu')) return false;
+                            var r = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+                            return r && r.width > 0 && r.height > 0 && r.width < vw * 0.7;
+                        }).sort(function(a, b) {
+                            return b.getBoundingClientRect().right - a.getBoundingClientRect().right;
+                        });
+
+                        var safeRightLimit = tRect.left - 6;
+                        for (var i = 0; i < items.length; i++) {
+                            var el = items[i];
+                            var r = el.getBoundingClientRect();
+                            var sameRow = Math.abs((r.top + r.height / 2) - (tRect.top + tRect.height / 2)) < 28;
+                            if (sameRow && r.right > safeRightLimit && r.left < tRect.right + 4) {
+                                var cs = window.getComputedStyle ? window.getComputedStyle(el) : null;
+                                if (cs && cs.position === 'absolute') {
+                                    var nextRight = Math.max(54, Math.ceil(vw - safeRightLimit));
+                                    el.style.setProperty('right', nextRight + 'px', 'important');
+                                    safeRightLimit = Math.min(safeRightLimit, vw - nextRight - r.width - 6);
+                                } else if (el.classList.contains('navbar-brand')) {
+                                    var maxW = Math.max(68, Math.floor(safeRightLimit - r.left - 6));
+                                    el.style.setProperty('max-width', maxW + 'px', 'important');
+                                    el.style.setProperty('overflow', 'hidden', 'important');
+                                } else {
+                                    var shift = Math.ceil(r.right - safeRightLimit);
+                                    if (shift > 0 && shift < 140) {
+                                        el.style.setProperty('transform', 'translateX(-' + shift + 'px)', 'important');
+                                        safeRightLimit = Math.min(safeRightLimit, r.left - shift - 6);
+                                    }
+                                }
+                            }
+                        }
+                    } catch (e) {}
                 }
 
                 function dismissCookieWarning() {
@@ -990,16 +1200,56 @@ fun applyFunTopThemeCss(
                         document.body.insertBefore(bgLayer, document.body.firstChild);
                     }
                     replaceBrandLogos();
+                    fixHeaderOverlap();
                     dismissCookieWarning();
                     fixLightSurfaces();
                 }
 
                 applyAll();
 
+                if (!window.__funTopCookieHooked) {
+                    window.__funTopCookieHooked = true;
+                    document.addEventListener('submit', function() {
+                        setTimeout(function() {
+                            if (window.FunTopBridge && window.FunTopBridge.flushCookies) window.FunTopBridge.flushCookies();
+                        }, 350);
+                    }, true);
+                    if (window.fetch) {
+                        var origFetch = window.fetch;
+                        window.fetch = function(input) {
+                            var urlStr = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
+                            var p = origFetch.apply(this, arguments);
+                            if (urlStr && (urlStr.indexOf('/account') !== -1 || urlStr.indexOf('/login') !== -1 ||
+                                urlStr.indexOf('/register') !== -1 || urlStr.indexOf('/lots') !== -1)) {
+                                p.then(function() {
+                                    if (window.FunTopBridge && window.FunTopBridge.flushCookies) window.FunTopBridge.flushCookies();
+                                }).catch(function() {});
+                            }
+                            return p;
+                        };
+                    }
+                    if (window.XMLHttpRequest && window.XMLHttpRequest.prototype) {
+                        var origSend = window.XMLHttpRequest.prototype.send;
+                        window.XMLHttpRequest.prototype.send = function() {
+                            this.addEventListener('loadend', function() {
+                                var rUrl = this.responseURL || '';
+                                if (rUrl.indexOf('/account') !== -1 || rUrl.indexOf('/login') !== -1 ||
+                                    rUrl.indexOf('/register') !== -1 || rUrl.indexOf('/lots') !== -1) {
+                                    if (window.FunTopBridge && window.FunTopBridge.flushCookies) window.FunTopBridge.flushCookies();
+                                }
+                            });
+                            return origSend.apply(this, arguments);
+                        };
+                    }
+                }
+
                 if (!window.__funTopLoadHooked) {
                     window.__funTopLoadHooked = true;
                     window.addEventListener('load', function() {
                         setTimeout(applyAll, 120);
+                    });
+                    window.addEventListener('resize', function() {
+                        setTimeout(fixHeaderOverlap, 100);
                     });
                 }
 

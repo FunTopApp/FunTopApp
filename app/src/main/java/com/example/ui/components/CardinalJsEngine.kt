@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import android.os.Handler
 import android.os.Looper
+import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import com.example.data.CardinalConfigState
@@ -112,6 +113,13 @@ class FunTopJsBridge(
         val safeKey = dedupKey?.take(160)?.trim().orEmpty()
         runIfFunPayMainThread {
             onSiteNotification(safeTitle, safeBody, safeUrl, safeKey)
+        }
+    }
+
+    @JavascriptInterface
+    fun flushCookies() {
+        runIfFunPayMainThread {
+            runCatching { CookieManager.getInstance().flush() }
         }
     }
 }

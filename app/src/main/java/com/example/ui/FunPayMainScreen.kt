@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.webkit.CookieManager
 import android.webkit.ValueCallback
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -101,12 +102,19 @@ fun FunPayMainScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                val grantedNow = FunPayNotificationHelper.hasPermission(context)
-                hasNotifPermission = grantedNow
-                if (grantedNow) {
-                    viewModel.setAndroidPushError(null)
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    val grantedNow = FunPayNotificationHelper.hasPermission(context)
+                    hasNotifPermission = grantedNow
+                    if (grantedNow) {
+                        viewModel.setAndroidPushError(null)
+                    }
                 }
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> {
+                    runCatching { CookieManager.getInstance().flush() }
+                    viewModel.saveMainUrlSnapshot(mainWebView?.url)
+                }
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -158,6 +166,7 @@ fun FunPayMainScreen(
 
     DisposableEffect(Unit) {
         onDispose {
+            runCatching { CookieManager.getInstance().flush() }
             mainWebView?.destroy()
             miniWebViewPool.values.forEach { it.destroy() }
             miniWebViewPool.clear()
