@@ -728,7 +728,7 @@ fun applyFunTopThemeCss(
                     p, span, div, a, li, td, th {
                         line-height: inherit;
                     }
-                    .wrapper, .content-wrapper, .page-content, .page-content-full,
+                    .wrapper, .content-wrapper, .page-content, .page-content-full, .content-full,
                     #content, .content-with-cd, .promo-cd, .promo-games, .promo-games-all,
                     .promo-game-list, .promo-game-list-header, .promo-games-filter,
                     .showcase, .showcase-header, .showcase-body, .showcase-top, .showcase-controls,
@@ -736,10 +736,91 @@ fun applyFunTopThemeCss(
                     .showcase-filters, .showcase-filters-form, .showcase-filters-wrap,
                     .showcase-filters-inner, .lot-fields, .filter-block, .filter-box,
                     .filters, .filters-form, .filters-wrap, .cd-filters, .tc-filters,
+                    .chat-full, .chat-float, .chat-container, .chat-wrap, .chat-wrapper,
+                    .chat-contacts, .chat-contacts-wrap, .chat-contacts-header, .chat-contacts-body,
+                    .chat-detail, .chat-detail-wrap, .chat-panel, .chat-panel-header, .chat-panel-body,
+                    .contact-list, .contact-list-wrap, .contact-list-empty, .chat-bookmarks,
+                    article, .article, .content-block, .content-body, .content-text, .content-desc,
+                    .content-info, .content-inner, .content-seo, .content-footer,
+                    .seo, .seo-text, .seo-block, .seo-content, .promo-text, .promo-seo, .promo-desc,
+                    .game-desc, .game-description, .showcase-desc, .showcase-description,
+                    .showcase-text, .showcase-seo, .lot-desc, .page-desc, .page-text,
+                    .text-block, .text-content, .info-block, .description-block,
+                    .wrapper-content, .wrapper-footer, .footer-text, .footer-seo, .footer-top,
+                    .cd-seo, .cd-text, .cd-desc, .cd-block,
+                    [class*="seo"], [class*="description"], [class*="content-block"],
+                    [class*="content-body"], [class*="text-block"],
                     .container, .container-fluid, .row, main, section, .bg-light, .bg-white {
                         background: $outerBgRule !important;
                         background-color: $outerBgRule !important;
+                        background-image: none !important;
                         color: #F1F5F9 !important;
+                    }
+                    article p, article li, article ol, article ul,
+                    .content-block p, .content-block li, .content-body p, .content-body li,
+                    .content-text p, .content-text li, .seo-text p, .seo-text li,
+                    [class*="seo"] p, [class*="seo"] li, [class*="description"] p, [class*="description"] li,
+                    .footer-text p, .footer-seo p, .text-block p, .text-block li {
+                        color: #CBD5E1 !important;
+                    }
+                    /* FunPay Lootery / Lottery dark theme adaptation */
+                    html.funtop-lootery-page,
+                    html.funtop-lootery-page body,
+                    html.funtop-lootery-page .wrapper,
+                    html.funtop-lootery-page .content-wrapper,
+                    html.funtop-lootery-page #content,
+                    html.funtop-lootery-page main,
+                    html.funtop-lootery-page section,
+                    html.funtop-lootery-page [class*="lootery"]:not(img):not(svg):not(button):not(a),
+                    html.funtop-lootery-page [class*="lottery"]:not(img):not(svg):not(button):not(a),
+                    html.funtop-lootery-page [class*="raffle"]:not(img):not(svg):not(button):not(a) {
+                        background-color: transparent !important;
+                        color: #F1F5F9 !important;
+                    }
+                    html.funtop-lootery-page .funtop-lootery-card {
+                        background: $cardBgRule !important;
+                        background-color: $cardBgRule !important;
+                        background-image: none !important;
+                        border: 1px solid $borderHex !important;
+                        border-radius: 16px !important;
+                        color: #F1F5F9 !important;
+                    }
+                    html.funtop-lootery-page .funtop-lootery-bg-img {
+                        filter: brightness(0.16) saturate(0.75) !important;
+                        opacity: 0.55 !important;
+                    }
+                    html.funtop-lootery-page .funtop-dark-overlay::before,
+                    html.funtop-lootery-page .funtop-dark-overlay::after {
+                        background: transparent !important;
+                        background-color: transparent !important;
+                        background-image: none !important;
+                    }
+                    html.funtop-lootery-page h1,
+                    html.funtop-lootery-page h2,
+                    html.funtop-lootery-page h3,
+                    html.funtop-lootery-page h4,
+                    html.funtop-lootery-page [class*="title"],
+                    html.funtop-lootery-page [class*="heading"] {
+                        color: #F8FAFC !important;
+                        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.72) !important;
+                    }
+                    html.funtop-lootery-page p,
+                    html.funtop-lootery-page li,
+                    html.funtop-lootery-page [class*="subtitle"],
+                    html.funtop-lootery-page [class*="text"] {
+                        color: #E2E8F0 !important;
+                        text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55) !important;
+                    }
+                    html.funtop-lootery-page a.btn,
+                    html.funtop-lootery-page button,
+                    html.funtop-lootery-page .funtop-lootery-cta {
+                        background: linear-gradient(135deg, $accentHex 0%, $headerStartHex 100%) !important;
+                        background-color: $accentHex !important;
+                        background-image: linear-gradient(135deg, $accentHex 0%, $headerStartHex 100%) !important;
+                        border: 1.5px solid $accentBorderHex !important;
+                        color: #FFFFFF !important;
+                        text-shadow: none !important;
+                        font-weight: 800 !important;
                     }
                     /* Rock-solid, completely opaque Cookie Consent & Modal Shield (overrides .container/.row transparency) */
                     .cookie-warning, .cookie-banner, .cookies-warning,
@@ -805,6 +886,18 @@ fun applyFunTopThemeCss(
                         border-color: $borderHex !important;
                         color: #F1F5F9 !important;
                     }
+                    .navbar-collapse .navbar-nav > li > a *:not(.funtop-cardinal-badge):not(.funtop-lite-badge):not(.funtop-lite-nick-fx):not(.badge),
+                    .dropdown-menu > li > a *:not(.funtop-cardinal-badge):not(.funtop-lite-badge):not(.funtop-lite-nick-fx):not(.badge) {
+                        color: #F1F5F9 !important;
+                    }
+                    .user-link-name:not(.funtop-lite-nick-fx),
+                    .media-user-name:not(.funtop-lite-nick-fx),
+                    .user-link-name:not(.funtop-lite-nick-fx) * {
+                        color: #F8FAFC !important;
+                    }
+                    .user-link-desc {
+                        color: #CBD5E1 !important;
+                    }
                     #header .navbar-header > a, #header .navbar-header > div > a {
                         background-color: transparent !important;
                         border-color: transparent !important;
@@ -815,13 +908,109 @@ fun applyFunTopThemeCss(
                     }
                     .tc, .tc-item, .offer-list, .panel, .panel-default, .panel-heading, .panel-body,
                     .card, .well, .modal-content, .modal-header, .modal-body, .modal-footer,
-                    .list-group-item, .chat, .chat-message-list, .chat-form, .promo-game-item,
+                    .list-group-item, .chat, .chat-header, .chat-form, .chat-empty, .chat-not-available,
+                    .contact-item, a.contact-item, .promo-game-item,
                     .table, .table > tbody > tr, .table > tbody > tr > td, .table > thead > tr > th,
                     .alert, .popover, .tooltip-inner, .breadcrumb {
                         background-color: $cardBgRule !important;
                         $backdropRule
                         border-color: $borderHex !important;
                         color: #F1F5F9 !important;
+                    }
+                    .contact-list {
+                        border-color: $borderHex !important;
+                    }
+                    .contact-item, a.contact-item {
+                        border-bottom: 1px solid $borderHex !important;
+                    }
+                    .contact-item:hover, a.contact-item:hover,
+                    .contact-item.active, a.contact-item.active,
+                    .contact-item.unread, a.contact-item.unread {
+                        background-color: $panelBgRule !important;
+                    }
+                    .contact-item.active, a.contact-item.active {
+                        box-shadow: inset 3px 0 0 $accentHex !important;
+                    }
+                    .contact-item-name:not(.funtop-lite-nick-fx),
+                    .contact-item-name:not(.funtop-lite-nick-fx) * {
+                        color: #F8FAFC !important;
+                    }
+                    .contact-item-message {
+                        color: #CBD5E1 !important;
+                    }
+                    .contact-item.unread .contact-item-message {
+                        color: #F8FAFC !important;
+                    }
+                    .contact-item-time {
+                        color: #94A3B8 !important;
+                    }
+                    .contact-item-photo, .contact-item-photo img {
+                        background-color: transparent !important;
+                        border-radius: 50% !important;
+                    }
+                    .chat-message-container, .chat-message-list, .chat-msg-list,
+                    .chat-msg-item, .chat-message, .chat-msg-body, .chat-date-block {
+                        background-color: transparent !important;
+                        border-color: $borderHex !important;
+                        color: #F1F5F9 !important;
+                    }
+                    .chat-msg-text {
+                        color: #F1F5F9 !important;
+                    }
+                    .chat-msg-date, .chat-date, .chat-date-block {
+                        color: #94A3B8 !important;
+                    }
+                    .chat-msg-list hr, .chat-message-list hr, .chat hr {
+                        border: none !important;
+                        border-top: 1px solid $borderHex !important;
+                        background-color: transparent !important;
+                    }
+                    .chat-date, .chat-date-block, .chat-date-title, .chat-date-separator,
+                    .chat-message-date, .chat-msg-date-block, .chat-msg-date-title,
+                    .chat-msg-group-date, .chat-group-date, .chat-divider,
+                    [class*="chat-date"], [class*="chat-message-date"], [class*="msg-group-date"],
+                    [class*="date-divider"], [class*="date-separator"] {
+                        background: transparent !important;
+                        background-color: transparent !important;
+                        border-color: $borderHex !important;
+                        color: #CBD5E1 !important;
+                    }
+                    .chat-date > span, .chat-date-block > span, .chat-date-title > span,
+                    .chat-date-separator > span, .chat-message-date > span,
+                    .chat-msg-date-block > span, .chat-msg-date-title > span,
+                    .chat-msg-group-date > span, .chat-group-date > span, .chat-divider > span,
+                    [class*="chat-date"] > span, [class*="chat-message-date"] > span,
+                    [class*="msg-group-date"] > span, [class*="date-divider"] > span,
+                    [class*="date-separator"] > span,
+                    .chat-date-block > div, .chat-message-date > div, .chat-msg-date-title {
+                        background: $panelHex !important;
+                        background-color: $panelHex !important;
+                        border: 1px solid $borderHex !important;
+                        border-radius: 6px !important;
+                        color: #CBD5E1 !important;
+                        padding: 2px 8px !important;
+                    }
+                    .chat-date::before, .chat-date::after,
+                    .chat-date-block::before, .chat-date-block::after,
+                    .chat-date-title::before, .chat-date-title::after,
+                    .chat-message-date::before, .chat-message-date::after,
+                    .chat-msg-date-block::before, .chat-msg-date-block::after,
+                    .chat-msg-date-title::before, .chat-msg-date-title::after,
+                    .chat-msg-group-date::before, .chat-msg-group-date::after,
+                    [class*="chat-date"]::before, [class*="chat-date"]::after,
+                    [class*="chat-message-date"]::before, [class*="chat-message-date"]::after,
+                    [class*="date-divider"]::before, [class*="date-divider"]::after,
+                    [class*="date-separator"]::before, [class*="date-separator"]::after,
+                    .funtop-dark-divider::before, .funtop-dark-divider::after {
+                        background-color: $borderHex !important;
+                        border-color: $borderHex !important;
+                    }
+                    .chat-msg-author:not(.funtop-lite-nick-fx),
+                    .chat-header .media-user-name:not(.funtop-lite-nick-fx) {
+                        color: #F8FAFC !important;
+                    }
+                    .chat-header .media-user-status {
+                        color: #CBD5E1 !important;
                     }
                     .profile-header, .user-header, .user-profile-header, .cd-s, .page-header {
                         background-color: $cardBgRule !important;
@@ -908,24 +1097,164 @@ fun applyFunTopThemeCss(
                     .text-muted, .tc-server, .tc-side, .promo-game-links, small {
                         color: #CBD5E1 !important;
                     }
-                    .btn-primary, .btn-info,
-                    .btn-group .btn.active, .showcase-filters .btn.active,
-                    .showcase-filters label.btn.active, .btn-default.active {
-                        background: linear-gradient(135deg, $accentHex 0%, $headerStartHex 100%) !important;
-                        border-color: $accentBorderHex !important;
-                        color: #FFFFFF !important;
+                    /* Active button & filter chip styles are declared after .btn-default below so they always win */
+                    .showcase-filters, .showcase-filters-form, .showcase-filters-wrap,
+                    .showcase-filters-inner {
+                        max-width: 100% !important;
+                        width: 100% !important;
+                        box-sizing: border-box !important;
+                        overflow-x: visible !important;
                     }
-                    .btn-default, a.btn-default, button.btn-default,
-                    .btn-white, .btn-light, .btn-gray, .btn-grey, .btn-secondary,
-                    .btn-group .btn:not(.active):not(.btn-primary):not(.btn-info):not(.btn-success):not(.btn-danger):not(.btn-warning),
-                    .showcase-filters .btn:not(.active):not(.btn-primary):not(.btn-info):not(.btn-success):not(.btn-danger):not(.btn-warning),
-                    .showcase-filters label.btn:not(.active),
-                    .showcase-filters .checkbox, .showcase-filters .switch,
+                    .showcase-filters .row, .showcase-filters .form-group {
+                        margin-left: 0 !important;
+                        margin-right: 0 !important;
+                        padding-left: 0 !important;
+                        padding-right: 0 !important;
+                        max-width: 100% !important;
+                        width: 100% !important;
+                        box-sizing: border-box !important;
+                    }
+                    .showcase-filters .btn-group,
+                    .showcase-filters [data-toggle="buttons"],
+                    .showcase-filters .lot-field-radio,
+                    .showcase-filters .inline-block-list,
+                    .showcase-filters .showcase-filter-buttons {
+                        display: flex !important;
+                        flex-wrap: nowrap !important;
+                        align-items: center !important;
+                        gap: 6px !important;
+                        width: 100% !important;
+                        max-width: 100% !important;
+                        box-sizing: border-box !important;
+                        overflow-x: auto !important;
+                        overflow-y: hidden !important;
+                        -webkit-overflow-scrolling: touch !important;
+                        scrollbar-width: none !important;
+                        padding: 2px 2px 4px 2px !important;
+                    }
+                    .showcase-filters .btn-group::-webkit-scrollbar,
+                    .showcase-filters [data-toggle="buttons"]::-webkit-scrollbar,
+                    .showcase-filters .lot-field-radio::-webkit-scrollbar,
+                    .showcase-filters .inline-block-list::-webkit-scrollbar,
+                    .showcase-filters .showcase-filter-buttons::-webkit-scrollbar {
+                        display: none !important;
+                    }
+                    .showcase-filters .btn-group > .btn,
+                    .showcase-filters [data-toggle="buttons"] > .btn,
+                    .showcase-filters .lot-field-radio > .btn,
+                    .showcase-filters .lot-field-radio label.btn,
+                    .showcase-filters .inline-block-list > a,
+                    .showcase-filters .inline-block-list > button,
+                    .showcase-filters .inline-block-list > label {
+                        flex: 0 0 auto !important;
+                        white-space: nowrap !important;
+                        margin: 0 !important;
+                        border-radius: 7px !important;
+                        box-sizing: border-box !important;
+                    }
+                    .btn-default:not(.active):not(.selected):not(.is-active):not(.funtop-chip-active):not([aria-pressed="true"]):not([aria-selected="true"]),
+                    a.btn-default:not(.active):not(.selected):not(.is-active):not(.funtop-chip-active),
+                    button.btn-default:not(.active):not(.selected):not(.is-active):not(.funtop-chip-active),
+                    .btn-white:not(.active):not(.selected),
+                    .btn-light:not(.active):not(.selected),
+                    .btn-gray:not(.active):not(.selected):not(.is-active):not(.funtop-chip-active),
+                    .btn-grey:not(.active):not(.selected):not(.is-active):not(.funtop-chip-active),
+                    .btn-secondary:not(.active):not(.selected),
+                    .btn-group .btn:not(.active):not(.selected):not(.is-active):not(.funtop-chip-active):not([aria-pressed="true"]):not(.btn-primary):not(.btn-info):not(.btn-success):not(.btn-danger):not(.btn-warning):not(.btn-dark):not(.btn-black),
+                    .showcase-filters .btn:not(.active):not(.selected):not(.is-active):not(.funtop-chip-active):not([aria-pressed="true"]):not(.btn-primary):not(.btn-info):not(.btn-success):not(.btn-danger):not(.btn-warning):not(.btn-dark):not(.btn-black),
+                    .showcase-filters label.btn:not(.active):not(.selected):not(.is-active):not(.funtop-chip-active),
+                    .showcase-filters .lot-field-radio label:not(.active):not(.selected):not(.funtop-chip-active),
+                    .showcase-filters .checkbox:not(.checkbox-switch), .showcase-filters .switch,
                     .lot-field-checkbox, .lot-field-switch, .filter-switch, .form-switch {
                         background-color: $panelHex !important;
                         background-image: none !important;
                         border-color: $borderHex !important;
                         color: #F1F5F9 !important;
+                    }
+                    .btn-primary, .btn-info, .btn-dark, .btn-black,
+                    .btn-default.active, .btn-gray.active, .btn-grey.active,
+                    .btn-group .btn.active, .btn-group .btn.selected, .btn-group > label.active,
+                    .btn-group > .btn:has(input:checked),
+                    .showcase-filters .btn.active, .showcase-filters .btn.selected,
+                    .showcase-filters .btn.is-active, .showcase-filters .btn.checked,
+                    .showcase-filters .btn[aria-pressed="true"], .showcase-filters .btn[aria-selected="true"],
+                    .showcase-filters .btn[data-active="1"],
+                    .showcase-filters a.active, .showcase-filters button.active,
+                    .showcase-filters label.btn.active, .showcase-filters label.active,
+                    .showcase-filters .btn:has(input[type="radio"]:checked),
+                    .showcase-filters label:not(.switch):has(input[type="radio"]:checked),
+                    .showcase-filters input[type="radio"]:checked + label,
+                    .showcase-filters input[type="radio"]:checked + .btn,
+                    .showcase-filters input[type="radio"]:checked + span,
+                    .showcase-filters .lot-field-radio .active,
+                    .showcase-filters .lot-field-radio .selected,
+                    .showcase-filters .funtop-chip-active,
+                    .funtop-chip-active {
+                        background: linear-gradient(135deg, $accentHex 0%, $headerStartHex 100%) !important;
+                        background-color: $accentHex !important;
+                        border-color: $accentBorderHex !important;
+                        color: #FFFFFF !important;
+                        font-weight: 700 !important;
+                        box-shadow: 0 0 10px rgba(0, 0, 0, 0.35), inset 0 0 0 1px $accentBorderHex !important;
+                    }
+                    .showcase-filters .funtop-chip-active *,
+                    .showcase-filters .btn.active *,
+                    .showcase-filters .btn.selected *,
+                    .showcase-filters label.active *,
+                    .showcase-filters label:not(.switch):has(input[type="radio"]:checked) * {
+                        color: #FFFFFF !important;
+                    }
+                    .showcase-filters .form-control-box.switch,
+                    .showcase-filters label.switch,
+                    .showcase-filters .switch {
+                        display: flex !important;
+                        align-items: center !important;
+                        justify-content: space-between !important;
+                        gap: 12px !important;
+                        width: 100% !important;
+                        max-width: 100% !important;
+                        box-sizing: border-box !important;
+                        padding: 8px 12px !important;
+                        border: 1px solid $borderHex !important;
+                        border-radius: 8px !important;
+                        overflow: hidden !important;
+                    }
+                    .showcase-filters .form-control-box.switch > span:first-child,
+                    .showcase-filters label.switch > span:first-child {
+                        flex: 1 1 auto !important;
+                        min-width: 0 !important;
+                        margin: 0 !important;
+                        padding: 0 !important;
+                        background: transparent !important;
+                        border: none !important;
+                        overflow: hidden !important;
+                        text-overflow: ellipsis !important;
+                        white-space: nowrap !important;
+                    }
+                    .showcase-filters .checkbox-switch,
+                    .form-control-box.switch .checkbox-switch {
+                        background: transparent !important;
+                        background-color: transparent !important;
+                        border: none !important;
+                        padding: 0 !important;
+                        margin: 0 0 0 12px !important;
+                        float: none !important;
+                        flex-shrink: 0 !important;
+                        position: relative !important;
+                        right: auto !important;
+                        display: inline-flex !important;
+                        align-items: center !important;
+                    }
+                    .checkbox-switch input[type="checkbox"] + i,
+                    .showcase-filters .checkbox-switch i {
+                        background-color: #334155 !important;
+                        border-color: $borderHex !important;
+                        margin: 0 !important;
+                    }
+                    .checkbox-switch input[type="checkbox"]:checked + i,
+                    .showcase-filters .checkbox-switch input[type="checkbox"]:checked + i {
+                        background-color: $accentHex !important;
+                        border-color: $accentBorderHex !important;
                     }
                     .showcase-filters label, .showcase-filters .control-label,
                     .showcase-filters .checkbox label, .showcase-filters .switch span {
@@ -1268,57 +1597,344 @@ fun applyFunTopThemeCss(
                     } catch (err) {}
                 }
 
+                function isLightColorStr(col) {
+                    if (!col) return false;
+                    var m = col.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/i);
+                    if (!m) return false;
+                    var r = parseInt(m[1], 10);
+                    var g = parseInt(m[2], 10);
+                    var b = parseInt(m[3], 10);
+                    var a = m[4] !== undefined ? parseFloat(m[4]) : 1;
+                    return a > 0.35 && r > 170 && g > 170 && b > 170;
+                }
+
+                function fixChatLightElements() {
+                    try {
+                        var chatEls = document.querySelectorAll('.chat span, .chat div, .chat p, .chat hr, .chat-msg-list *, .chat-message-list *');
+                        var vw = window.innerWidth || 360;
+                        for (var i = 0; i < chatEls.length; i++) {
+                            var el = chatEls[i];
+                            if (el.getAttribute('data-funtop-chatfix') === '1') continue;
+                            if (el.closest('#funtop-lite-emoji-bar, #funtop-macros-bar, .btn, button, .avatar, .media-left, .contact-item-photo')) continue;
+                            var tag = el.tagName;
+                            if (tag === 'IMG' || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'SVG' || tag === 'PATH') continue;
+                            if (tag === 'HR') {
+                                el.style.setProperty('border-top-color', '$borderHex', 'important');
+                                el.style.setProperty('background-color', 'transparent', 'important');
+                                el.setAttribute('data-funtop-chatfix', '1');
+                                continue;
+                            }
+                            var cs = window.getComputedStyle ? window.getComputedStyle(el) : null;
+                            if (!cs) continue;
+                            var fixed = false;
+                            if (isLightColorStr(cs.backgroundColor)) {
+                                var rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+                                var isWideWrap = rect && rect.width >= vw * 0.72 && rect.height >= 48;
+                                if (isWideWrap) {
+                                    el.style.setProperty('background-color', 'transparent', 'important');
+                                } else {
+                                    el.style.setProperty('background-color', '$panelHex', 'important');
+                                    el.style.setProperty('border-color', '$borderHex', 'important');
+                                    el.style.setProperty('color', '#CBD5E1', 'important');
+                                }
+                                fixed = true;
+                            }
+                            if (isLightColorStr(cs.borderTopColor)) {
+                                el.style.setProperty('border-top-color', '$borderHex', 'important');
+                                fixed = true;
+                            }
+                            if (isLightColorStr(cs.borderBottomColor)) {
+                                el.style.setProperty('border-bottom-color', '$borderHex', 'important');
+                                fixed = true;
+                            }
+                            try {
+                                var beforeCs = window.getComputedStyle(el, '::before');
+                                var afterCs = window.getComputedStyle(el, '::after');
+                                if ((beforeCs && (isLightColorStr(beforeCs.backgroundColor) || isLightColorStr(beforeCs.borderTopColor) || isLightColorStr(beforeCs.borderBottomColor))) ||
+                                    (afterCs && (isLightColorStr(afterCs.backgroundColor) || isLightColorStr(afterCs.borderTopColor) || isLightColorStr(afterCs.borderBottomColor)))) {
+                                    el.classList.add('funtop-dark-divider');
+                                    fixed = true;
+                                }
+                            } catch (pe) {}
+                            if (fixed || document.readyState === 'complete') {
+                                el.setAttribute('data-funtop-chatfix', '1');
+                            }
+                        }
+                    } catch (err) {}
+                }
+
                 function fixLightSurfaces() {
                     try {
                         var isDocReady = document.readyState === 'complete';
                         var targets = document.querySelectorAll(
-                            '.wrapper > div, #content, #content > div, #content > div > div, ' +
+                            '.wrapper > div, .wrapper > div > div, .wrapper > div > div > div, ' +
+                            '#content, #content > div, #content > div > div, ' +
+                            '.content-full, .content-full > div, ' +
                             '.content-with-cd, .content-with-cd > div, .content-with-cd > div > div, ' +
+                            '.page-content > div, .page-content > div > div, ' +
+                            '.wrapper-content, .wrapper-content > div, .footer-top, ' +
+                            'article, [class*="seo"], [class*="desc"], [class*="content-"], [class*="text-block"], [class*="info-block"], ' +
                             '.container > div, .row > div, .row > div > div, ' +
                             '[class*="showcase"], [class*="showcase"] div, ' +
                             '[class*="filter"], [class*="filter"] div, ' +
+                            '[class*="chat"], [class*="chat"] > div, ' +
+                            '[class*="contact"], [class*="message"], ' +
                             '[class*="lot"], ' +
                             '#content form, #content form div, ' +
-                            '.showcase-filters label, .showcase-filters a, .showcase-filters button, ' +
-                            '.btn:not(.btn-primary):not(.btn-info):not(.btn-danger):not(.btn-success):not(.btn-warning):not(.funtop-macro-chip)'
+                            '.btn:not(.btn-primary):not(.btn-info):not(.btn-danger):not(.btn-success):not(.btn-warning):not(.btn-dark):not(.btn-black):not(.active):not(.selected):not(.funtop-macro-chip)'
                         );
                         var vw = window.innerWidth || 360;
                         for (var i = 0; i < targets.length; i++) {
                             var el = targets[i];
                             if (el.getAttribute('data-funtop-surface') === '1') continue;
-                            if (el.closest('#header, header, .funtop-opaque-banner, .tc-item, .promo-game-item')) continue;
-                            if (el.classList.contains('active') || el.classList.contains('funtop-brand-f')) continue;
+                            if (el.closest('#header, header, .funtop-opaque-banner, .tc-item, .promo-game-item, .contact-item, .chat-msg-item, .checkbox-switch, .showcase-filters .btn-group, .showcase-filters .lot-field-radio, .showcase-filters [data-toggle="buttons"], .showcase-filters .showcase-filter-buttons')) continue;
+                            if (el.closest('.showcase-filters') && (el.tagName === 'BUTTON' || el.tagName === 'A' || el.tagName === 'LABEL' || el.classList.contains('btn'))) continue;
+                            if (el.classList.contains('active') || el.classList.contains('selected') || el.classList.contains('is-active') || el.classList.contains('funtop-chip-active') || el.classList.contains('funtop-brand-f') || el.tagName === 'I') continue;
+                            if (el.hasAttribute('aria-pressed') && el.getAttribute('aria-pressed') === 'true') continue;
 
                             var rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
                             if (!rect || rect.width < 44 || rect.height < 22) continue;
 
-                            var bg = window.getComputedStyle ? window.getComputedStyle(el).backgroundColor : '';
-                            var m = bg && bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/i);
-                            if (m) {
-                                var r = parseInt(m[1], 10);
-                                var g = parseInt(m[2], 10);
-                                var b = parseInt(m[3], 10);
-                                var a = m[4] !== undefined ? parseFloat(m[4]) : 1;
-                                if (a > 0.35 && r > 175 && g > 175 && b > 175) {
-                                    var isLargeWrapper = el.classList.contains('showcase-filters') ||
-                                        el.tagName === 'FORM' ||
-                                        (rect.width >= vw * 0.85 && rect.height >= 100);
-                                    if (isLargeWrapper) {
-                                        el.style.setProperty('background-color', 'transparent', 'important');
-                                        el.style.setProperty('background-image', 'none', 'important');
-                                    } else {
-                                        el.style.setProperty('background-color', '$panelHex', 'important');
-                                        el.style.setProperty('background-image', 'none', 'important');
-                                        el.style.setProperty('border-color', '$borderHex', 'important');
-                                        el.style.setProperty('color', '#F1F5F9', 'important');
-                                    }
-                                    el.setAttribute('data-funtop-surface', '1');
-                                    continue;
+                            var cs = window.getComputedStyle ? window.getComputedStyle(el) : null;
+                            var bg = cs ? cs.backgroundColor : '';
+                            var bgImg = cs ? cs.backgroundImage : '';
+                            var isLightImg = bgImg && bgImg !== 'none' && bgImg.indexOf('url(') === -1 &&
+                                (bgImg.indexOf('255, 255, 255') !== -1 || bgImg.indexOf('245, 245, 245') !== -1 || bgImg.indexOf('248, 249, 250') !== -1);
+                            if (isLightColorStr(bg) || isLightImg) {
+                                var isLargeWrapper = el.classList.contains('showcase-filters') ||
+                                    el.tagName === 'FORM' ||
+                                    el.tagName === 'ARTICLE' ||
+                                    (rect.width >= vw * 0.85 && rect.height >= 100);
+                                if (isLargeWrapper) {
+                                    el.style.setProperty('background-color', 'transparent', 'important');
+                                    el.style.setProperty('background-image', 'none', 'important');
+                                    el.style.setProperty('color', '#E2E8F0', 'important');
+                                } else {
+                                    el.style.setProperty('background-color', '$panelHex', 'important');
+                                    el.style.setProperty('background-image', 'none', 'important');
+                                    el.style.setProperty('border-color', '$borderHex', 'important');
+                                    el.style.setProperty('color', '#F1F5F9', 'important');
                                 }
+                                el.setAttribute('data-funtop-surface', '1');
+                                continue;
                             }
                             if (isDocReady) {
                                 el.setAttribute('data-funtop-surface', '1');
                             }
+                        }
+                    } catch (err) {}
+                }
+
+                function syncShowcaseFilterChips() {
+                    try {
+                        var containers = document.querySelectorAll('.showcase-filters, .showcase-filters-form, .lot-fields');
+                        if (!containers || containers.length === 0) return;
+
+                        for (var c = 0; c < containers.length; c++) {
+                            var root = containers[c];
+
+                            // Remove any stale inline surface overrides from filter buttons/labels so CSS active state always works
+                            var chips = root.querySelectorAll('a, button, label:not(.switch), .btn');
+                            for (var k = 0; k < chips.length; k++) {
+                                var ch = chips[k];
+                                if (ch.closest('.checkbox-switch')) continue;
+                                if (ch.getAttribute('data-funtop-surface') === '1') {
+                                    ch.style.removeProperty('background-color');
+                                    ch.style.removeProperty('background-image');
+                                    ch.style.removeProperty('border-color');
+                                    ch.style.removeProperty('color');
+                                    ch.removeAttribute('data-funtop-surface');
+                                }
+                                ch.classList.remove('funtop-chip-active');
+                            }
+
+                            // Sync radio inputs with their corresponding label/button chip
+                            var radios = root.querySelectorAll('input[type="radio"]');
+                            for (var r = 0; r < radios.length; r++) {
+                                var radio = radios[r];
+                                if (!radio.checked) continue;
+                                var lbl = radio.closest('label, .btn');
+                                if (!lbl && radio.id) {
+                                    lbl = root.querySelector('label[for="' + radio.id + '"]');
+                                }
+                                if (!lbl && radio.nextElementSibling &&
+                                    (radio.nextElementSibling.tagName === 'LABEL' || radio.nextElementSibling.tagName === 'SPAN' || radio.nextElementSibling.classList.contains('btn'))) {
+                                    lbl = radio.nextElementSibling;
+                                }
+                                if (lbl && !lbl.classList.contains('switch')) {
+                                    lbl.classList.add('funtop-chip-active');
+                                }
+                            }
+
+                            // Fallback: check computed Bootstrap/FunPay active classes or aria attributes
+                            var btnGroups = root.querySelectorAll('.btn-group, [data-toggle="buttons"], .lot-field-radio, .inline-block-list, .showcase-filter-buttons');
+                            for (var g = 0; g < btnGroups.length; g++) {
+                                var grp = btnGroups[g];
+                                var grpBtns = grp.querySelectorAll('.btn, button, a, label');
+                                var hasActive = false;
+                                for (var b = 0; b < grpBtns.length; b++) {
+                                    var gb = grpBtns[b];
+                                    if (gb.classList.contains('active') || gb.classList.contains('selected') ||
+                                        gb.classList.contains('is-active') || gb.classList.contains('funtop-chip-active') ||
+                                        gb.classList.contains('btn-primary') || gb.classList.contains('btn-info') ||
+                                        gb.classList.contains('btn-dark') || gb.classList.contains('btn-black') ||
+                                        gb.getAttribute('aria-pressed') === 'true' ||
+                                        gb.getAttribute('aria-selected') === 'true' ||
+                                        gb.getAttribute('data-active') === '1') {
+                                        gb.classList.add('funtop-chip-active');
+                                        hasActive = true;
+                                    }
+                                }
+                                // If no explicit class was set yet, inspect URL params or highlight matching active style
+                                if (!hasActive && grpBtns.length > 1) {
+                                    var checkedInput = grp.querySelector('input[type="radio"]:checked, input[type="checkbox"]:checked');
+                                    if (checkedInput) {
+                                        var targetLbl = checkedInput.closest('label, .btn') || checkedInput.nextElementSibling;
+                                        if (targetLbl) targetLbl.classList.add('funtop-chip-active');
+                                    }
+                                }
+                            }
+                        }
+
+                        if (!window.__funTopFilterHooked) {
+                            window.__funTopFilterHooked = true;
+                            document.addEventListener('click', function(ev) {
+                                if (ev.target && ev.target.closest && ev.target.closest('.showcase-filters')) {
+                                    setTimeout(syncShowcaseFilterChips, 0);
+                                    setTimeout(syncShowcaseFilterChips, 90);
+                                }
+                            }, true);
+                            document.addEventListener('change', function(ev) {
+                                if (ev.target && ev.target.closest && ev.target.closest('.showcase-filters')) {
+                                    setTimeout(syncShowcaseFilterChips, 0);
+                                    setTimeout(syncShowcaseFilterChips, 90);
+                                }
+                            }, true);
+                        }
+                    } catch (err) {}
+                }
+
+                function isLightGradientStr(img) {
+                    if (!img || img === 'none') return false;
+                    var low = img.toLowerCase();
+                    if (low.indexOf('gradient') === -1) return false;
+                    return low.indexOf('255, 255, 255') !== -1 ||
+                        low.indexOf('255,255,255') !== -1 ||
+                        low.indexOf('240, 24') !== -1 ||
+                        low.indexOf('245, 24') !== -1 ||
+                        low.indexOf('248, 24') !== -1 ||
+                        low.indexOf('242, 24') !== -1 ||
+                        low.indexOf('235, 24') !== -1 ||
+                        low.indexOf('230, 24') !== -1 ||
+                        low.indexOf('225, 24') !== -1 ||
+                        low.indexOf('#fff') !== -1 ||
+                        low.indexOf('#f0') !== -1 ||
+                        low.indexOf('#f5') !== -1 ||
+                        low.indexOf('#f8') !== -1 ||
+                        low.indexOf('#ee') !== -1 ||
+                        low.indexOf('#e0') !== -1 ||
+                        low.indexOf('#e5') !== -1 ||
+                        low.indexOf('#d') !== -1 && low.indexOf('white') !== -1 ||
+                        low.indexOf('white') !== -1;
+                }
+
+                function fixLooteryTheme() {
+                    try {
+                        var path = (window.location.pathname || '').toLowerCase();
+                        var title = (document.title || '').toLowerCase();
+                        var isLootery = path.indexOf('/lootery') !== -1 ||
+                            path.indexOf('/lottery') !== -1 ||
+                            path.indexOf('/raffle') !== -1 ||
+                            title.indexOf('lootery') !== -1 ||
+                            title.indexOf('лутерея') !== -1 ||
+                            !!document.querySelector('[class*="lootery"], [class*="lottery"]');
+                        if (!isLootery) {
+                            document.documentElement.classList.remove('funtop-lootery-page');
+                            return;
+                        }
+                        document.documentElement.classList.add('funtop-lootery-page');
+
+                        var vw = window.innerWidth || 360;
+                        // Darken light background images / gradients & icy white cards on Lootery
+                        var nodes = document.querySelectorAll('body div, body section, body main, body article, body a, body button, body img');
+                        for (var i = 0; i < nodes.length; i++) {
+                            var el = nodes[i];
+                            if (el.id === 'funtop-bg-layer' || el.closest('#header, header, footer, #footer, .funtop-opaque-banner, .navbar-collapse, .dropdown-menu')) continue;
+                            var tag = el.tagName;
+
+                            if (tag === 'IMG') {
+                                var src = (el.getAttribute('src') || '').toLowerCase();
+                                var cls = (el.className || '').toString().toLowerCase();
+                                var alt = (el.getAttribute('alt') || '').toLowerCase();
+                                var imgCs = window.getComputedStyle ? window.getComputedStyle(el) : null;
+                                var isAbsBg = imgCs && (imgCs.position === 'absolute' || imgCs.position === 'fixed') &&
+                                    (parseInt(imgCs.zIndex, 10) <= 0 || cls.indexOf('bg') !== -1 || cls.indexOf('back') !== -1);
+                                var isSnowOrBg = src.indexOf('bg') !== -1 || src.indexOf('snow') !== -1 || src.indexOf('ice') !== -1 ||
+                                    src.indexOf('frost') !== -1 || src.indexOf('pattern') !== -1 || src.indexOf('noise') !== -1 ||
+                                    src.indexOf('white') !== -1 || cls.indexOf('snow') !== -1 || cls.indexOf('bg') !== -1 ||
+                                    alt.indexOf('background') !== -1;
+                                if (isAbsBg && isSnowOrBg) {
+                                    el.classList.add('funtop-lootery-bg-img');
+                                }
+                                continue;
+                            }
+
+                            var rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+                            if (!rect || rect.width < 40 || rect.height < 24) continue;
+
+                            if (tag === 'A' || tag === 'BUTTON') {
+                                var btnTxt = (el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                                if (btnTxt === 'join' || btnTxt === 'участвовать' || btnTxt === 'присоединиться' ||
+                                    btnTxt.indexOf('join') === 0 || btnTxt.indexOf('участв') === 0 ||
+                                    btnTxt.indexOf('get ticket') !== -1 || btnTxt.indexOf('получить билет') !== -1) {
+                                    el.classList.add('funtop-lootery-cta');
+                                    continue;
+                                }
+                                var bCs = window.getComputedStyle ? window.getComputedStyle(el) : null;
+                                if (bCs && (isLightColorStr(bCs.backgroundColor) || isLightGradientStr(bCs.backgroundImage))) {
+                                    el.classList.add('funtop-lootery-cta');
+                                }
+                                continue;
+                            }
+
+                            var cs = window.getComputedStyle ? window.getComputedStyle(el) : null;
+                            if (!cs) continue;
+
+                            var bgImg = cs.backgroundImage || '';
+                            var hasLightGrad = isLightGradientStr(bgImg);
+                            var hasLightBg = isLightColorStr(cs.backgroundColor);
+                            var bgLow = bgImg.toLowerCase();
+                            var hasLightUrlBg = bgLow.indexOf('url(') !== -1 && (
+                                bgLow.indexOf('snow') !== -1 || bgLow.indexOf('ice') !== -1 ||
+                                bgLow.indexOf('bg') !== -1 || bgLow.indexOf('frost') !== -1 ||
+                                bgLow.indexOf('light') !== -1 || bgLow.indexOf('white') !== -1 ||
+                                bgLow.indexOf('pattern') !== -1
+                            );
+
+                            if (hasLightBg || hasLightGrad || hasLightUrlBg) {
+                                var isFullWidth = rect.width >= vw * 0.92;
+                                if (isFullWidth && (hasLightUrlBg || el.tagName === 'MAIN' || el.tagName === 'SECTION')) {
+                                    el.style.setProperty('background', 'transparent', 'important');
+                                    el.style.setProperty('background-color', 'transparent', 'important');
+                                    el.style.setProperty('background-image', 'none', 'important');
+                                } else {
+                                    // Avoid wiping out the main chest hero banner photo
+                                    var isHeroPhoto = bgLow.indexOf('url(') !== -1 && !hasLightUrlBg;
+                                    if (!isHeroPhoto) {
+                                        el.classList.add('funtop-lootery-card');
+                                    }
+                                }
+                            }
+
+                            // Also neutralize white icy ::before / ::after pseudo-element backdrops
+                            try {
+                                var bef = window.getComputedStyle(el, '::before');
+                                var aft = window.getComputedStyle(el, '::after');
+                                if ((bef && (isLightColorStr(bef.backgroundColor) || isLightGradientStr(bef.backgroundImage))) ||
+                                    (aft && (isLightColorStr(aft.backgroundColor) || isLightGradientStr(aft.backgroundImage)))) {
+                                    el.classList.add('funtop-dark-overlay');
+                                }
+                            } catch (pe) {}
                         }
                     } catch (err) {}
                 }
@@ -1333,6 +1949,9 @@ fun applyFunTopThemeCss(
                     fixHeaderOverlap();
                     dismissCookieWarning();
                     fixLightSurfaces();
+                    fixChatLightElements();
+                    syncShowcaseFilterChips();
+                    fixLooteryTheme();
                 }
 
                 applyAll();
