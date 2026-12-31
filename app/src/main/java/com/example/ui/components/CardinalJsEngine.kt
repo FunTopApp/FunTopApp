@@ -215,11 +215,24 @@ object CardinalJsEngine {
 
                     // 2. Define window.Cardinal JS API for built-in & custom plugins
                     window.__funTopChatListeners = window.__funTopChatListeners || [];
+                    window.__funTopOrderListeners = window.__funTopOrderListeners || [];
+                    window.__funTopOrderStatusListeners = window.__funTopOrderStatusListeners || [];
+                    window.__funTopPluginTimers = window.__funTopPluginTimers || [];
                     window.Cardinal = {
-                        version: '2.0-funtop',
+                        version: '2.1-funtop-lite',
                         log: function(pluginName, msg, level) {
                             if (window.FunTopBridge && window.FunTopBridge.log) {
                                 window.FunTopBridge.log(pluginName || 'Cardinal', level || 'INFO', String(msg || ''));
+                            }
+                        },
+                        notify: function(title, body) {
+                            var safeTitle = String(title || 'Cardinal');
+                            var safeBody = String(body || '');
+                            if (window.FunTopBridge && window.FunTopBridge.log) {
+                                window.FunTopBridge.log(safeTitle, 'INFO', safeBody);
+                            }
+                            if (window.FunTopBridge && window.FunTopBridge.notifySiteEvent) {
+                                window.FunTopBridge.notifySiteEvent(safeTitle, safeBody, window.location.href, 'py_notify_' + safeTitle + '_' + safeBody.slice(0, 40));
                             }
                         },
                         toast: function(msg) {
@@ -240,6 +253,25 @@ object CardinalJsEngine {
                             if (typeof cb === 'function') {
                                 window.__funTopChatListeners.push(cb);
                             }
+                        },
+                        onNewOrder: function(cb) {
+                            if (typeof cb === 'function') {
+                                window.__funTopOrderListeners.push(cb);
+                            }
+                        },
+                        onOrderConfirmed: function(cb) {
+                            if (typeof cb === 'function') {
+                                window.__funTopOrderStatusListeners.push(cb);
+                            }
+                        },
+                        setInterval: function(cb, seconds) {
+                            if (typeof cb !== 'function') return null;
+                            var safeSec = Math.max(30, parseInt(seconds, 10) || 60);
+                            var t = window.setInterval(function() {
+                                try { cb(); } catch (err) {}
+                            }, safeSec * 1000);
+                            window.__funTopPluginTimers.push(t);
+                            return t;
                         },
                         sendMessage: function(text) {
                             var box = document.querySelector('.chat-form textarea, textarea[name="content"], #chat-message-input');
@@ -297,28 +329,41 @@ object CardinalJsEngine {
                         }
                         #funtop-macros-bar {
                             display: flex !important;
-                            flex-wrap: wrap !important;
+                            flex-wrap: nowrap !important;
+                            overflow-x: auto !important;
+                            scrollbar-width: none !important;
+                            align-items: center !important;
                             gap: 6px !important;
-                            padding: 8px 10px !important;
-                            margin-bottom: 6px !important;
-                            background: #101D30 !important;
-                            border: 1px solid #243B5C !important;
-                            border-radius: 12px !important;
+                            padding: 2px 10px 6px 10px !important;
+                            margin: 0 !important;
+                            background: transparent !important;
+                            background-color: transparent !important;
+                            border: none !important;
+                            border-radius: 0 !important;
+                        }
+                        #funtop-macros-bar::-webkit-scrollbar {
+                            display: none !important;
                         }
                         .funtop-macro-chip {
-                            background: #182B47 !important;
-                            color: #E2E8F0 !important;
-                            border: 1px solid #3B5984 !important;
+                            background: ` + (isLightTheme ? '#FFFFFF' : 'rgba(43, 45, 49, 0.92)') + ` !important;
+                            background-color: ` + (isLightTheme ? '#FFFFFF' : 'rgba(43, 45, 49, 0.92)') + ` !important;
+                            background-image: none !important;
+                            color: ` + (isLightTheme ? '#0F172A' : '#F2F3F5') + ` !important;
+                            border: 1px solid ` + (isLightTheme ? '#CBD5E1' : 'rgba(255, 255, 255, 0.12)') + ` !important;
+                            box-shadow: none !important;
                             border-radius: 999px !important;
-                            padding: 5px 11px !important;
+                            padding: 6px 12px !important;
                             font-size: 12px !important;
                             font-weight: 600 !important;
+                            white-space: nowrap !important;
+                            flex: 0 0 auto !important;
                             cursor: pointer !important;
                         }
                         .funtop-macro-chip-delivery {
-                            background: #7F1D1D !important;
-                            border-color: #FBBF24 !important;
-                            color: #FFFFFF !important;
+                            background: ` + (isLightTheme ? '#FEE2E2' : 'rgba(235, 17, 18, 0.22)') + ` !important;
+                            background-color: ` + (isLightTheme ? '#FEE2E2' : 'rgba(235, 17, 18, 0.22)') + ` !important;
+                            border-color: ` + (isLightTheme ? '#FCA5A5' : 'rgba(248, 113, 113, 0.55)') + ` !important;
+                            color: ` + (isLightTheme ? '#991B1B' : '#FFFFFF') + ` !important;
                         }
                         .funtop-profit-hint {
                             margin-top: 6px !important;
@@ -737,12 +782,29 @@ object CardinalJsEngine {
                                 }
 
                                 var cbSig = window.__funTopCustomSig || '0';
-                                if (window.__funTopChatListeners && window.__funTopChatListeners.length > 0 && msgEl.getAttribute('data-funtop-cb-sig') !== cbSig) {
+                                if (msgEl.getAttribute('data-funtop-cb-sig') !== cbSig) {
                                     msgEl.setAttribute('data-funtop-cb-sig', cbSig);
-                                    var msgPayload = { text: msgText, author: buyerName, isOwn: false };
-                                    window.__funTopChatListeners.forEach(function(cb) {
-                                        try { cb(msgPayload); } catch (cbErr) {}
-                                    });
+                                    var orderIdMatch = msgText.match(/#([A-Z0-9]{6,12})/i);
+                                    var orderId = orderIdMatch ? ('#' + orderIdMatch[1].toUpperCase()) : '';
+                                    var msgPayload = { text: msgText, author: buyerName, isOwn: false, orderId: orderId };
+                                    if (window.__funTopChatListeners && window.__funTopChatListeners.length > 0) {
+                                        window.__funTopChatListeners.forEach(function(cb) {
+                                            try { cb(msgPayload); } catch (cbErr) {}
+                                        });
+                                    }
+                                    var lowerEvt = msgText.toLowerCase();
+                                    if (window.__funTopOrderListeners && window.__funTopOrderListeners.length > 0 &&
+                                        (lowerEvt.indexOf('оплатил заказ') !== -1 || lowerEvt.indexOf('paid for order') !== -1)) {
+                                        window.__funTopOrderListeners.forEach(function(cb) {
+                                            try { cb(msgPayload); } catch (cbErr) {}
+                                        });
+                                    }
+                                    if (window.__funTopOrderStatusListeners && window.__funTopOrderStatusListeners.length > 0 &&
+                                        (lowerEvt.indexOf('подтвердил выполнение заказа') !== -1 || lowerEvt.indexOf('confirmed the order') !== -1)) {
+                                        window.__funTopOrderStatusListeners.forEach(function(cb) {
+                                            try { cb(msgPayload); } catch (cbErr) {}
+                                        });
+                                    }
                                 }
                             }
                         });
@@ -783,6 +845,12 @@ object CardinalJsEngine {
                     if (window.__funTopCustomSig !== customSig) {
                         window.__funTopCustomSig = customSig;
                         window.__funTopChatListeners = [];
+                        window.__funTopOrderListeners = [];
+                        window.__funTopOrderStatusListeners = [];
+                        if (window.__funTopPluginTimers && window.__funTopPluginTimers.length > 0) {
+                            window.__funTopPluginTimers.forEach(function(t) { try { clearInterval(t); } catch (te) {} });
+                        }
+                        window.__funTopPluginTimers = [];
                         if (cfg.customScripts && cfg.customScripts.length > 0) {
                             cfg.customScripts.forEach(function(cs) {
                                 try {

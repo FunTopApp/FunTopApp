@@ -107,4 +107,41 @@ class CardinalPluginParserTest {
         assertEquals(true, pushPlugin.isBuiltIn)
         assertEquals("1.1", pushPlugin.version)
     }
+
+    @Test
+    fun parsesExtendedPythonHooksAndTimers() {
+        val pySource = """
+            NAME = "MiniRuntimePro"
+            VERSION = "3.0"
+            DESCRIPTION = "Полная поддержка хуков Cardinal"
+            BIND_TO_NEW_ORDER = True
+            BIND_TO_ORDER_STATUS_CHANGED = True
+
+            def on_new_order(cardinal, e):
+                cardinal.send_message(e.order.chat_id, "Спасибо за заказ {order.id}, {buyer}!")
+
+            def on_order_status_changed(cardinal, e):
+                cardinal.send_message(e.order.chat_id, "Будем рады отзыву!")
+
+            def msg_handler(cardinal, e):
+                if e.message.text.startswith("!инфо"):
+                    cardinal.send_message(e.message.chat_id, "Магазин работает 24/7")
+
+            def loop_worker():
+                while True:
+                    bot.send_message(12345, "Проверка лотов выполнена")
+                    time.sleep(60 * 5)
+        """.trimIndent()
+
+        val bundle = CardinalPluginParser.parseImportedBundle("pro.py", pySource)
+        assertEquals("MiniRuntimePro", bundle.plugin.name)
+        assertTrue(bundle.extractedRules.any { it.trigger == "!инфо" && it.reply == "Магазин работает 24/7" })
+        assertTrue(bundle.plugin.customJsCode.contains("Cardinal.onNewOrder"))
+        assertTrue(bundle.plugin.customJsCode.contains("Cardinal.onOrderConfirmed"))
+        assertTrue(bundle.plugin.customJsCode.contains("Cardinal.setInterval"))
+        assertTrue(bundle.plugin.customJsCode.contains("300"))
+        assertTrue(bundle.plugin.customJsCode.contains("Cardinal.notify"))
+        assertTrue(bundle.plugin.customJsCode.contains("{username}"))
+        assertTrue(bundle.plugin.customJsCode.contains("{order_id}"))
+    }
 }

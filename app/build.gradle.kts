@@ -6,6 +6,7 @@ plugins {
   alias(libs.plugins.google.devtools.ksp)
   alias(libs.plugins.secrets)
   alias(libs.plugins.google.services)
+  alias(libs.plugins.chaquopy)
 }
 
 android {
@@ -16,10 +17,14 @@ android {
     applicationId = "com.aistudio.funpaymini.kvrxqt"
     minSdk = 24
     targetSdk = 36
-    versionCode = 4
-    versionName = "1.1"
+    versionCode = 5
+    versionName = "1.2"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+    ndk {
+      abiFilters.addAll(listOf("arm64-v8a", "armeabi-v7a", "x86_64"))
+    }
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -79,6 +84,22 @@ secrets {
 }
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
+
+chaquopy {
+  defaultConfig {
+    version = "3.11"
+    buildPython("/usr/bin/python3")
+    pip {
+      install("requests")
+      install("beautifulsoup4")
+      install("pyTelegramBotAPI")
+      install("colorama")
+      install("pyyaml")
+      install("python-dotenv")
+      install("six")
+    }
+  }
+}
 
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.

@@ -811,8 +811,8 @@ fun applyFunTopThemeCss(
                         color: #E2E8F0 !important;
                         text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55) !important;
                     }
-                    html.funtop-lootery-page a.btn,
-                    html.funtop-lootery-page button,
+                    html.funtop-lootery-page #content a.btn,
+                    html.funtop-lootery-page #content button:not(.funtop-lite-emoji-btn):not(.funtop-macro-chip):not(.navbar-toggle),
                     html.funtop-lootery-page .funtop-lootery-cta {
                         background: linear-gradient(135deg, $accentHex 0%, $headerStartHex 100%) !important;
                         background-color: $accentHex !important;
@@ -918,51 +918,118 @@ fun applyFunTopThemeCss(
                         color: #F1F5F9 !important;
                     }
                     .contact-list {
-                        border-color: $borderHex !important;
+                        border-color: rgba(255, 255, 255, 0.06) !important;
+                        padding: 4px 0 !important;
                     }
                     .contact-item, a.contact-item {
-                        border-bottom: 1px solid $borderHex !important;
+                        background-color: transparent !important;
+                        border: none !important;
+                        border-bottom: none !important;
+                        border-radius: 12px !important;
+                        margin: 2px 8px !important;
+                        padding: 10px 10px !important;
+                        transition: background-color 0.15s ease !important;
                     }
                     .contact-item:hover, a.contact-item:hover,
                     .contact-item.active, a.contact-item.active,
                     .contact-item.unread, a.contact-item.unread {
-                        background-color: $panelBgRule !important;
+                        background-color: rgba(43, 45, 49, 0.85) !important;
                     }
                     .contact-item.active, a.contact-item.active {
+                        background-color: rgba(64, 66, 73, 0.90) !important;
                         box-shadow: inset 3px 0 0 $accentHex !important;
                     }
                     .contact-item-name:not(.funtop-lite-nick-fx),
                     .contact-item-name:not(.funtop-lite-nick-fx) * {
-                        color: #F8FAFC !important;
+                        color: #F2F3F5 !important;
+                        font-weight: 700 !important;
                     }
                     .contact-item-message {
-                        color: #CBD5E1 !important;
+                        color: #949BA4 !important;
                     }
                     .contact-item.unread .contact-item-message {
-                        color: #F8FAFC !important;
+                        color: #F2F3F5 !important;
+                        font-weight: 600 !important;
                     }
                     .contact-item-time {
-                        color: #94A3B8 !important;
+                        color: #949BA4 !important;
+                        font-size: 11px !important;
                     }
                     .contact-item-photo, .contact-item-photo img {
                         background-color: transparent !important;
                         border-radius: 50% !important;
                     }
+                    /* Discord-style Chat Window */
+                    .chat {
+                        background-color: rgba(24, 25, 30, 0.82) !important;
+                        border-color: rgba(255, 255, 255, 0.07) !important;
+                        border-radius: 16px !important;
+                        overflow: hidden !important;
+                    }
+                    .chat-header {
+                        background-color: rgba(28, 29, 34, 0.95) !important;
+                        border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+                        padding: 8px 10px !important;
+                    }
+                    .chat-header .btn, .chat-header button,
+                    .chat-header a.btn {
+                        background: rgba(255, 255, 255, 0.08) !important;
+                        background-color: rgba(255, 255, 255, 0.08) !important;
+                        background-image: none !important;
+                        border: none !important;
+                        box-shadow: none !important;
+                        border-radius: 999px !important;
+                        color: #DBDEE1 !important;
+                        min-width: 36px !important;
+                        min-height: 36px !important;
+                    }
+                    .chat-header .btn.btn-primary, .chat-header .btn.btn-info,
+                    .chat-header .btn.btn-success {
+                        background: rgba(88, 101, 242, 0.25) !important;
+                        background-color: rgba(88, 101, 242, 0.25) !important;
+                        color: #FFFFFF !important;
+                    }
+                    .chat-header .media-left img,
+                    .chat-header .avatar-photo,
+                    .chat-header .avatar-photo img {
+                        border-radius: 50% !important;
+                    }
                     .chat-message-container, .chat-message-list, .chat-msg-list,
                     .chat-msg-item, .chat-message, .chat-msg-body, .chat-date-block {
                         background-color: transparent !important;
-                        border-color: $borderHex !important;
-                        color: #F1F5F9 !important;
+                        border-color: rgba(255, 255, 255, 0.08) !important;
+                        color: #DBDEE1 !important;
+                    }
+                    .chat-msg-item, .chat-message {
+                        padding: 5px 12px !important;
+                        border-radius: 10px !important;
+                    }
+                    .chat-msg-item .media-left img,
+                    .chat-msg-item .avatar-photo,
+                    .chat-msg-item .avatar-photo img {
+                        border-radius: 50% !important;
                     }
                     .chat-msg-text {
-                        color: #F1F5F9 !important;
+                        color: #DBDEE1 !important;
+                        line-height: 1.42 !important;
+                        font-size: 14px !important;
+                    }
+                    .chat-msg-item.chat-msg-system .chat-msg-body,
+                    .chat-message-item-system .chat-msg-body {
+                        background-color: rgba(35, 36, 40, 0.90) !important;
+                        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+                        border-radius: 14px !important;
+                        padding: 9px 12px !important;
+                        margin: 2px 0 !important;
                     }
                     .chat-msg-date, .chat-date, .chat-date-block {
-                        color: #94A3B8 !important;
+                        color: #949BA4 !important;
+                        font-size: 11px !important;
+                        font-weight: 500 !important;
                     }
                     .chat-msg-list hr, .chat-message-list hr, .chat hr {
                         border: none !important;
-                        border-top: 1px solid $borderHex !important;
+                        border-top: 1px solid rgba(255, 255, 255, 0.10) !important;
                         background-color: transparent !important;
                     }
                     .chat-date, .chat-date-block, .chat-date-title, .chat-date-separator,
@@ -972,8 +1039,10 @@ fun applyFunTopThemeCss(
                     [class*="date-divider"], [class*="date-separator"] {
                         background: transparent !important;
                         background-color: transparent !important;
-                        border-color: $borderHex !important;
-                        color: #CBD5E1 !important;
+                        border-color: rgba(255, 255, 255, 0.10) !important;
+                        color: #949BA4 !important;
+                        font-size: 12px !important;
+                        font-weight: 600 !important;
                     }
                     .chat-date > span, .chat-date-block > span, .chat-date-title > span,
                     .chat-date-separator > span, .chat-message-date > span,
@@ -983,12 +1052,14 @@ fun applyFunTopThemeCss(
                     [class*="msg-group-date"] > span, [class*="date-divider"] > span,
                     [class*="date-separator"] > span,
                     .chat-date-block > div, .chat-message-date > div, .chat-msg-date-title {
-                        background: $panelHex !important;
-                        background-color: $panelHex !important;
-                        border: 1px solid $borderHex !important;
-                        border-radius: 6px !important;
-                        color: #CBD5E1 !important;
-                        padding: 2px 8px !important;
+                        background: #18191E !important;
+                        background-color: #18191E !important;
+                        border: none !important;
+                        border-radius: 999px !important;
+                        color: #949BA4 !important;
+                        font-size: 12px !important;
+                        font-weight: 600 !important;
+                        padding: 2px 10px !important;
                     }
                     .chat-date::before, .chat-date::after,
                     .chat-date-block::before, .chat-date-block::after,
@@ -1002,12 +1073,104 @@ fun applyFunTopThemeCss(
                     [class*="date-divider"]::before, [class*="date-divider"]::after,
                     [class*="date-separator"]::before, [class*="date-separator"]::after,
                     .funtop-dark-divider::before, .funtop-dark-divider::after {
-                        background-color: $borderHex !important;
-                        border-color: $borderHex !important;
+                        background-color: rgba(255, 255, 255, 0.12) !important;
+                        border-color: rgba(255, 255, 255, 0.12) !important;
+                    }
+                    /* Discord-style Floating Pill Composer */
+                    .chat-form {
+                        background: transparent !important;
+                        background-color: transparent !important;
+                        border: none !important;
+                        border-top: 1px solid rgba(255, 255, 255, 0.06) !important;
+                        padding: 6px 10px 10px 10px !important;
+                    }
+                    .chat-form form,
+                    .chat-form-input,
+                    .chat-form .input-group {
+                        display: flex !important;
+                        align-items: center !important;
+                        gap: 6px !important;
+                        background: rgba(43, 45, 49, 0.94) !important;
+                        background-color: rgba(43, 45, 49, 0.94) !important;
+                        border: 1px solid rgba(255, 255, 255, 0.09) !important;
+                        border-radius: 26px !important;
+                        padding: 4px 6px !important;
+                        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35) !important;
+                        width: 100% !important;
+                        box-sizing: border-box !important;
+                    }
+                    .chat-form .chat-form-input,
+                    .chat-form form .chat-form-input,
+                    .chat-form form .form-group,
+                    .chat-form .chat-form-btn {
+                        margin: 0 !important;
+                        border: none !important;
+                        background: transparent !important;
+                        background-color: transparent !important;
+                        box-shadow: none !important;
+                    }
+                    .chat-form .form-group,
+                    .chat-form .chat-form-input {
+                        flex: 1 1 auto !important;
+                        min-width: 0 !important;
+                        padding: 0 !important;
+                    }
+                    .chat-form textarea,
+                    .chat-form input[type="text"],
+                    .chat-form .form-control {
+                        background: transparent !important;
+                        background-color: transparent !important;
+                        border: none !important;
+                        box-shadow: none !important;
+                        outline: none !important;
+                        color: #F2F3F5 !important;
+                        font-size: 14px !important;
+                        padding: 8px 8px !important;
+                        margin: 0 !important;
+                        min-height: 36px !important;
+                        resize: none !important;
+                        width: 100% !important;
+                    }
+                    .chat-form textarea::placeholder,
+                    .chat-form input::placeholder {
+                        color: #949BA4 !important;
+                    }
+                    .chat-form button,
+                    .chat-form .btn,
+                    .chat-form label.btn,
+                    .chat-form .chat-btn-image,
+                    .chat-form .chat-btn-send {
+                        width: 36px !important;
+                        height: 36px !important;
+                        min-width: 36px !important;
+                        min-height: 36px !important;
+                        padding: 0 !important;
+                        margin: 0 !important;
+                        border-radius: 50% !important;
+                        border: none !important;
+                        box-shadow: none !important;
+                        background: rgba(255, 255, 255, 0.09) !important;
+                        background-color: rgba(255, 255, 255, 0.09) !important;
+                        background-image: none !important;
+                        color: #DBDEE1 !important;
+                        display: inline-flex !important;
+                        align-items: center !important;
+                        justify-content: center !important;
+                        flex-shrink: 0 !important;
+                    }
+                    .chat-form button[type="submit"],
+                    .chat-form .chat-btn-send,
+                    .chat-form .btn-primary,
+                    .chat-form .btn-info {
+                        background: $accentHex !important;
+                        background-color: $accentHex !important;
+                        background-image: none !important;
+                        color: #FFFFFF !important;
                     }
                     .chat-msg-author:not(.funtop-lite-nick-fx),
                     .chat-header .media-user-name:not(.funtop-lite-nick-fx) {
-                        color: #F8FAFC !important;
+                        color: #F2F3F5 !important;
+                        font-weight: 700 !important;
                     }
                     .chat-header .media-user-status {
                         color: #CBD5E1 !important;
@@ -1267,10 +1430,13 @@ fun applyFunTopThemeCss(
                         box-shadow: none !important;
                     }
                     #header input, header input, .navbar-form .form-control, .search-input {
-                        background-color: $panelHex !important;
-                        color: #F8FAFC !important;
-                        border: 1px solid $borderHex !important;
-                        border-radius: 10px !important;
+                        background-color: rgba(15, 18, 25, 0.85) !important;
+                        color: #F2F3F5 !important;
+                        border: 1px solid rgba(255, 255, 255, 0.10) !important;
+                        border-radius: 999px !important;
+                        padding-left: 14px !important;
+                        padding-right: 30px !important;
+                        height: 36px !important;
                         box-shadow: none !important;
                     }
                     #header button[type="submit"], header button[type="submit"],
@@ -1846,8 +2012,7 @@ fun applyFunTopThemeCss(
                             path.indexOf('/lottery') !== -1 ||
                             path.indexOf('/raffle') !== -1 ||
                             title.indexOf('lootery') !== -1 ||
-                            title.indexOf('лутерея') !== -1 ||
-                            !!document.querySelector('[class*="lootery"], [class*="lottery"]');
+                            title.indexOf('лутерея') !== -1;
                         if (!isLootery) {
                             document.documentElement.classList.remove('funtop-lootery-page');
                             return;

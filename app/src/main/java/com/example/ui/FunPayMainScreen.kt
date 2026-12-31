@@ -487,6 +487,26 @@ fun FunPayMainScreen(
             if (uiState.showPluginsSheet) {
                 CardinalPluginsSheet(
                     config = uiState.cardinalConfig,
+                    engineConfig = uiState.cardinalEngineConfig,
+                    engineStatus = uiState.cardinalEngineStatus,
+                    onSaveEngineConfig = { cfg ->
+                        viewModel.saveCardinalEngineConfig(cfg)
+                        showToast("Настройки Cardinal сохранены")
+                    },
+                    onStartEngine = viewModel::startCardinalEngine,
+                    onStopEngine = viewModel::stopCardinalEngine,
+                    onReloadPythonPlugins = {
+                        viewModel.reloadCardinalPythonPlugins(showToast)
+                    },
+                    onRaiseLotsViaEngine = {
+                        viewModel.raiseLotsViaCardinalEngine(showToast)
+                    },
+                    onTestTelegramBot = { token, admins ->
+                        viewModel.testCardinalTelegramBot(token, admins, showToast)
+                    },
+                    onTestStarsApi = { sc ->
+                        viewModel.testCardinalStarsApi(sc, showToast)
+                    },
                     hasNotificationPermission = hasNotifPermission,
                     androidPushError = uiState.androidPushError,
                     onTestAndroidPush = {
@@ -583,6 +603,10 @@ fun FunPayMainScreen(
                     onSetNicknameEffect = viewModel::setLiteBotNicknameEffect,
                     onSetBackgroundDim = viewModel::setLiteBotBackgroundDim,
                     onSetUseWillPay = viewModel::setLiteBotUseWillPay,
+                    onSetWithdrawFeePercent = viewModel::setLiteBotWithdrawFeePercent,
+                    onSetAfkMode = viewModel::setLiteBotAfkMode,
+                    onSetReviewChatAutoReply = viewModel::setLiteBotReviewChatAutoReply,
+                    onSetFeatureToggle = viewModel::setLiteBotFeatureToggle,
                     onPickCustomWallpaper = { uri ->
                         viewModel.setLiteBotCustomWallpaper(uri) { ok ->
                             showToast(if (ok) "Свой фон установлен" else "Не удалось загрузить картинку")

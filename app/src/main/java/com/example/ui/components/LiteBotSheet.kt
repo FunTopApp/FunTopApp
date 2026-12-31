@@ -13,9 +13,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -26,33 +23,28 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AcUnit
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Highlight
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Payments
-import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -62,13 +54,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -85,19 +76,31 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.LiteBotConfigState
-import com.example.data.LiteBotRepository
 import com.example.data.LiteBotTheme
 import com.example.data.NicknameEffect
-import com.example.ui.theme.FestiveGold
-import com.example.ui.theme.FrostCyan
-import com.example.ui.theme.PineEmerald
-import java.util.Locale
+
+private data class LiteBotSectionDef(
+    val id: String,
+    val title: String,
+    val icon: ImageVector
+)
+
+private val LITE_BOT_SECTIONS = listOf(
+    LiteBotSectionDef("themes", "Темы", Icons.Rounded.Palette),
+    LiteBotSectionDef("lots", "Лоты", Icons.Rounded.Storefront),
+    LiteBotSectionDef("finance", "Финансы", Icons.Rounded.AccountBalanceWallet),
+    LiteBotSectionDef("profile", "Профиль", Icons.Rounded.Person),
+    LiteBotSectionDef("chat", "Чат", Icons.Rounded.ChatBubbleOutline),
+    LiteBotSectionDef("replies", "Ответы", Icons.Rounded.Forum),
+    LiteBotSectionDef("orders", "Заказы", Icons.Rounded.ReceiptLong),
+    LiteBotSectionDef("reports", "Отчёты", Icons.Rounded.Analytics),
+    LiteBotSectionDef("info", "Инфо", Icons.Rounded.Info)
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -118,6 +121,10 @@ fun LiteBotSheet(
     onSetNicknameEffect: (NicknameEffect) -> Unit,
     onSetBackgroundDim: (Int) -> Unit,
     onSetUseWillPay: (Boolean) -> Unit,
+    onSetWithdrawFeePercent: (Double) -> Unit,
+    onSetAfkMode: (Boolean, String?) -> Unit,
+    onSetReviewChatAutoReply: (Boolean, String?) -> Unit,
+    onSetFeatureToggle: (String, Boolean) -> Unit,
     onPickCustomWallpaper: (Uri) -> Unit,
     onClearCustomWallpaper: () -> Unit,
     onNavigateMainUrl: (String) -> Unit,
@@ -140,7 +147,7 @@ fun LiteBotSheet(
                 .fillMaxHeight(0.92f)
                 .navigationBarsPadding()
         ) {
-            // Browser Extension Top Window Header
+            // Top Extension Header
             val headerGradient = if (config.selectedTheme.isLight) {
                 listOf(Color(0xFFEFF6FF), Color(0xFFDBEAFE))
             } else {
@@ -172,13 +179,30 @@ fun LiteBotSheet(
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "FunPay Lite Bot",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = headerTitleColor
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = config.selectedTheme.composeSecondary.copy(alpha = 0.22f),
+                            border = BorderStroke(1.dp, config.selectedTheme.composeSecondary)
+                        ) {
+                            Text(
+                                text = "v1.2",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = config.selectedTheme.composeSecondary,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
                     Text(
-                        text = "FunPay Lite Bot",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = headerTitleColor
-                    )
-                    Text(
-                        text = "v1.1 • Тема: ${config.selectedTheme.title} • Модулей: ${config.activeFeaturesCount}",
+                        text = "Разделов: ${LITE_BOT_SECTIONS.size} • ${config.selectedTheme.title} • Модулей: ${config.activeFeaturesCount}",
                         style = MaterialTheme.typography.labelMedium,
                         color = config.selectedTheme.composeSecondary
                     )
@@ -197,29 +221,37 @@ fun LiteBotSheet(
                 }
             }
 
-            PrimaryTabRow(
+            PrimaryScrollableTabRow(
                 selectedTabIndex = selectedTab,
+                edgePadding = 8.dp,
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 contentColor = config.selectedTheme.composeSecondary
             ) {
-                Tab(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    text = { Text("Темы") },
-                    icon = { Icon(Icons.Rounded.Palette, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                )
-                Tab(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    text = { Text("Чат") },
-                    icon = { Icon(Icons.Rounded.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                )
-                Tab(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    text = { Text("Отчёты") },
-                    icon = { Icon(Icons.Rounded.Analytics, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                )
+                LITE_BOT_SECTIONS.forEachIndexed { index, section ->
+                    Tab(
+                        selected = selectedTab == index,
+                        onClick = { selectedTab = index },
+                        text = {
+                            Text(
+                                text = section.title,
+                                maxLines = 1
+                            )
+                        },
+                        icon = {
+                            Icon(
+                                imageVector = section.icon,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        modifier = Modifier.testTag("litebot_tab_${section.id}")
+                    )
+                }
+            }
+
+            val openUrlAndDismiss: (String) -> Unit = { url ->
+                onDismiss()
+                onNavigateMainUrl(url)
             }
 
             when (selectedTab) {
@@ -230,41 +262,61 @@ fun LiteBotSheet(
                     onSetNicknameEffect = onSetNicknameEffect,
                     onSetBackgroundDim = onSetBackgroundDim,
                     onPickCustomWallpaper = onPickCustomWallpaper,
-                    onClearCustomWallpaper = onClearCustomWallpaper,
+                    onClearCustomWallpaper = onClearCustomWallpaper
+                )
+                1 -> LiteBotLotsTab(
+                    config = config,
                     onSetShowRealPrices = onSetShowRealPrices,
                     onSetCommissionPercent = onSetCommissionPercent,
+                    onSetUseWillPay = onSetUseWillPay,
                     onSetHighlightOwnLots = onSetHighlightOwnLots,
-                    onSetHideBalance = onSetHideBalance,
-                    onSetCopyOrderId = onSetCopyOrderId,
-                    onSetUseWillPay = onSetUseWillPay
+                    onSetFeatureToggle = onSetFeatureToggle
                 )
-                1 -> LiteBotChatTab(
+                2 -> LiteBotFinanceTab(
+                    config = config,
+                    onSetHideBalance = onSetHideBalance,
+                    onSetWithdrawFeePercent = onSetWithdrawFeePercent,
+                    onSetFeatureToggle = onSetFeatureToggle,
+                    onOpenUrl = openUrlAndDismiss
+                )
+                3 -> LiteBotProfileTab(
+                    config = config,
+                    onSetCopyOrderId = onSetCopyOrderId,
+                    onSetFeatureToggle = onSetFeatureToggle,
+                    onOpenUrl = openUrlAndDismiss
+                )
+                4 -> LiteBotChatTab(
                     config = config,
                     onSetEmojiBar = onSetEmojiBar,
+                    onSetFeatureToggle = onSetFeatureToggle
+                )
+                5 -> LiteBotRepliesTab(
+                    config = config,
                     onSetWelcomeMessage = onSetWelcomeMessage,
                     onSetAfterConfirmReply = onSetAfterConfirmReply,
                     onSetReviewAutoReply = onSetReviewAutoReply,
+                    onSetAfkMode = onSetAfkMode,
+                    onSetReviewChatAutoReply = onSetReviewChatAutoReply,
                     onShowMessage = onShowMessage
                 )
-                else -> LiteBotStatsTab(
+                6 -> LiteBotOrdersTab(
                     config = config,
-                    onScanSales = {
-                        onDismiss()
-                        onNavigateMainUrl("https://funpay.com/orders/trade")
-                    },
-                    onScanPurchases = {
-                        onDismiss()
-                        onNavigateMainUrl("https://funpay.com/orders/")
-                    },
+                    onOpenUrl = openUrlAndDismiss,
+                    onSetFeatureToggle = onSetFeatureToggle
+                )
+                7 -> LiteBotReportsTab(
+                    config = config,
+                    onScanSales = { openUrlAndDismiss("https://funpay.com/orders/trade") },
+                    onScanPurchases = { openUrlAndDismiss("https://funpay.com/orders/") },
                     onClearScannedOrders = onClearScannedOrders,
                     onShowMessage = onShowMessage
                 )
+                else -> LiteBotInfoTab(config = config)
             }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LiteBotThemesTab(
     config: LiteBotConfigState,
@@ -273,13 +325,7 @@ private fun LiteBotThemesTab(
     onSetNicknameEffect: (NicknameEffect) -> Unit,
     onSetBackgroundDim: (Int) -> Unit,
     onPickCustomWallpaper: (Uri) -> Unit,
-    onClearCustomWallpaper: () -> Unit,
-    onSetShowRealPrices: (Boolean) -> Unit,
-    onSetCommissionPercent: (Double) -> Unit,
-    onSetHighlightOwnLots: (Boolean) -> Unit,
-    onSetHideBalance: (Boolean) -> Unit,
-    onSetCopyOrderId: (Boolean) -> Unit,
-    onSetUseWillPay: (Boolean) -> Unit
+    onClearCustomWallpaper: () -> Unit
 ) {
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -306,7 +352,6 @@ private fun LiteBotThemesTab(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        // 2-column Visual Theme Gallery
         val rows = remember { LiteBotTheme.entries.chunked(2) }
         rows.forEach { pair ->
             Row(
@@ -329,7 +374,6 @@ private fun LiteBotThemesTab(
 
         HorizontalDivider()
 
-        // Custom Wallpaper Card
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
@@ -400,7 +444,6 @@ private fun LiteBotThemesTab(
             }
         }
 
-        // Nickname Gradient Effect (Signature Lite Bot feature)
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
@@ -447,101 +490,6 @@ private fun LiteBotThemesTab(
             checked = config.snowfallEnabled,
             onCheckedChange = onSetSnowfall
         )
-
-        HorizontalDivider()
-
-        Text(
-            text = "Оформление лотов и интерфейса",
-            style = MaterialTheme.typography.titleMedium
-        )
-
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Rounded.Payments,
-                        contentDescription = null,
-                        tint = config.selectedTheme.composeSecondary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Реальные цены без комиссии",
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        Text(
-                            text = "Показывает чистую выплату под ценой каждого лота",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Switch(
-                        checked = config.showRealPrices,
-                        onCheckedChange = onSetShowRealPrices
-                    )
-                }
-                AnimatedVisibility(visible = config.showRealPrices) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = "Комиссия категории:",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(5.0, 9.0, 12.0, 15.0).forEach { pct ->
-                                FilterChip(
-                                    selected = config.commissionPercent == pct,
-                                    onClick = { onSetCommissionPercent(pct) },
-                                    label = { Text("${pct.toInt()}%") }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        LiteBotExtensionSwitch(
-            icon = Icons.Rounded.SwapHoriz,
-            title = "Использование функции «Заплачу»",
-            subtitle = "Вводите сумму, которую хотите заплатить — нужное количество подставится автоматически",
-            checked = config.useWillPayEnabled,
-            onCheckedChange = onSetUseWillPay,
-            switchTestTag = "litebot_will_pay_switch"
-        )
-
-        LiteBotExtensionSwitch(
-            icon = Icons.Rounded.Highlight,
-            title = "Подсветка своих лотов",
-            subtitle = "Выделяет ваши предложения рамкой и меткой «Ваш лот»",
-            checked = config.highlightOwnLots,
-            onCheckedChange = onSetHighlightOwnLots
-        )
-
-        LiteBotExtensionSwitch(
-            icon = Icons.Rounded.VisibilityOff,
-            title = "Скрытие баланса (Стример)",
-            subtitle = "Размывает баланс на сайте (нажатие временно открывает)",
-            checked = config.hideBalance,
-            onCheckedChange = onSetHideBalance
-        )
-
-        LiteBotExtensionSwitch(
-            icon = Icons.Rounded.ContentCopy,
-            title = "Копировать #ID заказа в 1 клик",
-            subtitle = "Удобная кнопка копирования номера заказа в продажах и покупках",
-            checked = config.copyOrderIdButton,
-            onCheckedChange = onSetCopyOrderId
-        )
     }
 }
 
@@ -565,7 +513,6 @@ private fun LiteBotVisualThemeCard(
             .testTag("litebot_theme_${theme.id}")
     ) {
         Column {
-            // Scenic miniature Canvas preview matching the actual theme art
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -717,77 +664,13 @@ private fun LiteBotVisualThemeCard(
 }
 
 @Composable
-private fun LiteBotChatTab(
-    config: LiteBotConfigState,
-    onSetEmojiBar: (Boolean) -> Unit,
-    onSetWelcomeMessage: (Boolean, String?) -> Unit,
-    onSetAfterConfirmReply: (Boolean, String?) -> Unit,
-    onSetReviewAutoReply: (Boolean, String?) -> Unit,
-    onShowMessage: (String) -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        LiteBotExtensionSwitch(
-            icon = Icons.Rounded.AutoAwesome,
-            title = "Панель эмодзи в чате",
-            subtitle = "Добавляет быстрые смайлы над строкой ввода сообщения",
-            checked = config.emojiBarEnabled,
-            onCheckedChange = onSetEmojiBar
-        )
-
-        ExpandableChatTemplateCard(
-            title = "Приветствие новым покупателям",
-            subtitle = "Отправляется автоматически в новом диалоге",
-            enabled = config.welcomeMessageEnabled,
-            initialText = config.welcomeMessageText,
-            label = "Текст приветствия",
-            onToggle = { onSetWelcomeMessage(it, null) },
-            onSaveText = { newText ->
-                onSetWelcomeMessage(config.welcomeMessageEnabled, newText)
-                onShowMessage("Приветствие сохранено")
-            }
-        )
-
-        ExpandableChatTemplateCard(
-            title = "Ответ после подтверждения заказа",
-            subtitle = "Благодарит покупателя сразу после закрытия сделки",
-            enabled = config.afterConfirmReplyEnabled,
-            initialText = config.afterConfirmReplyText,
-            label = "Сообщение после подтверждения",
-            onToggle = { onSetAfterConfirmReply(it, null) },
-            onSaveText = { newText ->
-                onSetAfterConfirmReply(config.afterConfirmReplyEnabled, newText)
-                onShowMessage("Текст автоответа сохранён")
-            }
-        )
-
-        ExpandableChatTemplateCard(
-            title = "Шаблон ответа на отзыв",
-            subtitle = "Автоматически подставляется в поле ответа на отзыв",
-            enabled = config.reviewAutoReplyEnabled,
-            initialText = config.reviewAutoReplyText,
-            label = "Ответ на отзыв",
-            onToggle = { onSetReviewAutoReply(it, null) },
-            onSaveText = { newText ->
-                onSetReviewAutoReply(config.reviewAutoReplyEnabled, newText)
-                onShowMessage("Шаблон отзыва сохранён")
-            }
-        )
-    }
-}
-
-@Composable
-private fun ExpandableChatTemplateCard(
+internal fun ExpandableChatTemplateCard(
     title: String,
     subtitle: String,
     enabled: Boolean,
     initialText: String,
     label: String,
+    icon: ImageVector? = null,
     onToggle: (Boolean) -> Unit,
     onSaveText: (String) -> Unit
 ) {
@@ -801,6 +684,15 @@ private fun ExpandableChatTemplateCard(
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(text = title, style = MaterialTheme.typography.titleSmall)
                     Text(
@@ -845,212 +737,7 @@ private fun ExpandableChatTemplateCard(
 }
 
 @Composable
-private fun LiteBotStatsTab(
-    config: LiteBotConfigState,
-    onScanSales: () -> Unit,
-    onScanPurchases: () -> Unit,
-    onClearScannedOrders: () -> Unit,
-    onShowMessage: (String) -> Unit
-) {
-    val context = LocalContext.current
-    val salesCount = config.scannedOrders.count { it.isSale }
-    val purchasesCount = config.scannedOrders.count { !it.isSale }
-    val totalTurnover = (config.totalSalesSum + config.totalPurchasesSum).coerceAtLeast(1.0)
-    val salesRatio = (config.totalSalesSum / totalTurnover).toFloat().coerceIn(0f, 1f)
-
-    val exportCsvLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("text/csv")
-    ) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        runCatching {
-            val csv = LiteBotRepository.buildOrdersCsv(config.scannedOrders)
-            context.contentResolver.openOutputStream(uri)?.use { out ->
-                out.write(csv.toByteArray(Charsets.UTF_8))
-            } ?: error("Не удалось открыть файл")
-            onShowMessage("Таблица экспортирована (${config.scannedOrders.size} записей)")
-        }.onFailure { err ->
-            onShowMessage("Ошибка экспорта: ${err.localizedMessage ?: "ошибка записи"}")
-        }
-    }
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(
-                            text = "Продажи ($salesCount)",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = String.format(Locale.US, "%.2f ₽", config.totalSalesSum),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = PineEmerald
-                        )
-                    }
-                }
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(
-                            text = "Покупки ($purchasesCount)",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = String.format(Locale.US, "%.2f ₽", config.totalPurchasesSum),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = FrostCyan
-                        )
-                    }
-                }
-            }
-
-            if (config.scannedOrders.isNotEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(FrostCyan.copy(alpha = 0.55f))
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(salesRatio)
-                            .background(PineEmerald)
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = onScanSales,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Собрать продажи")
-                }
-                OutlinedButton(
-                    onClick = onScanPurchases,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Собрать покупки")
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = {
-                        if (config.scannedOrders.isEmpty()) {
-                            onShowMessage("Сначала откройте Продажи или Покупки для сбора данных")
-                        } else {
-                            exportCsvLauncher.launch("funpay_orders_litebot.csv")
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Экспорт в Excel (.csv)")
-                }
-                if (config.scannedOrders.isNotEmpty()) {
-                    IconButton(onClick = onClearScannedOrders) {
-                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Очистить")
-                    }
-                }
-            }
-        }
-
-        HorizontalDivider()
-
-        if (config.scannedOrders.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Нажмите «Собрать продажи» или откройте заказы — Lite Bot автоматически построит статистику и подготовит отчёт для Excel.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(config.scannedOrders, key = { "${it.isSale}_${it.orderId}" }) { order ->
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "${order.orderId} • ${if (order.isSale) "Продажа" else "Покупка"}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (order.isSale) PineEmerald else FrostCyan
-                                )
-                                Text(
-                                    text = order.title.ifBlank { "Заказ FunPay" },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "${order.counterparty} • ${order.status}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = order.amountText,
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                color = FestiveGold
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LiteBotExtensionSwitch(
+internal fun LiteBotExtensionSwitch(
     icon: ImageVector,
     title: String,
     subtitle: String,

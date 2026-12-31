@@ -242,6 +242,32 @@ data class LiteBotConfigState(
     val customBackgroundDataUri: String = "",
     val backgroundDimPercent: Int = 45,
     val useWillPayEnabled: Boolean = true,
+    // Lots & Profile
+    val showPromoBadges: Boolean = false,
+    val exactPriceHelper: Boolean = true,
+    val buyerLotLink: Boolean = true,
+    val favoriteGamesEnabled: Boolean = true,
+    val profileLotsPanel: Boolean = true,
+    val showCategoryCommission: Boolean = true,
+    val withdrawFeePercent: Double = 6.0,
+    // Chat
+    val messageReplyQuotes: Boolean = true,
+    val chatTagsEnabled: Boolean = true,
+    val chatPinsEnabled: Boolean = true,
+    val markAllReadButton: Boolean = true,
+    val chatDraftsEnabled: Boolean = true,
+    val slashQuickReplies: Boolean = true,
+    val chatFoldersEnabled: Boolean = true,
+    val buyerStatsInChat: Boolean = true,
+    val afkModeEnabled: Boolean = false,
+    val afkModeText: String = "Сейчас я не на месте, но скоро вернусь и обязательно выполню ваш заказ!",
+    val reviewChatAutoReplyEnabled: Boolean = false,
+    val reviewChatAutoReplyText: String = "Большое спасибо за отзыв! Буду рад видеть вас снова!",
+    // Sales & Finance
+    val copyUnconfirmedIds: Boolean = true,
+    val confirmReminderButton: Boolean = true,
+    val ordersSummaryBanner: Boolean = true,
+    val balanceStatsEnabled: Boolean = true,
     val scannedOrders: List<LiteBotOrderRecord> = emptyList()
 ) {
     val activeFeaturesCount: Int
@@ -256,7 +282,27 @@ data class LiteBotConfigState(
             reviewAutoReplyEnabled,
             nicknameEffect != NicknameEffect.NONE,
             customBackgroundDataUri.isNotBlank(),
-            useWillPayEnabled
+            useWillPayEnabled,
+            showPromoBadges,
+            exactPriceHelper,
+            buyerLotLink,
+            favoriteGamesEnabled,
+            profileLotsPanel,
+            showCategoryCommission,
+            messageReplyQuotes,
+            chatTagsEnabled,
+            chatPinsEnabled,
+            markAllReadButton,
+            chatDraftsEnabled,
+            slashQuickReplies,
+            chatFoldersEnabled,
+            buyerStatsInChat,
+            afkModeEnabled,
+            reviewChatAutoReplyEnabled,
+            copyUnconfirmedIds,
+            confirmReminderButton,
+            ordersSummaryBanner,
+            balanceStatsEnabled
         ).count { it }
 
     val totalSalesSum: Double

@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.FileOpen
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Terminal
@@ -73,6 +74,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.cardinal.CardinalEngineConfig
+import com.example.cardinal.CardinalEngineStatus
+import com.example.cardinal.StarsAutoDeliveryConfig
 import com.example.data.CardinalConfigState
 import com.example.data.CardinalPlugin
 import com.example.data.CardinalPluginParser
@@ -93,6 +97,15 @@ import java.util.Locale
 @Composable
 fun CardinalPluginsSheet(
     config: CardinalConfigState,
+    engineConfig: CardinalEngineConfig,
+    engineStatus: CardinalEngineStatus,
+    onSaveEngineConfig: (CardinalEngineConfig) -> Unit,
+    onStartEngine: () -> Unit,
+    onStopEngine: () -> Unit,
+    onReloadPythonPlugins: () -> Unit,
+    onRaiseLotsViaEngine: () -> Unit,
+    onTestTelegramBot: (String, String) -> Unit,
+    onTestStarsApi: (StarsAutoDeliveryConfig) -> Unit,
     hasNotificationPermission: Boolean,
     androidPushError: String?,
     onTestAndroidPush: () -> Unit,
@@ -166,13 +179,37 @@ fun CardinalPluginsSheet(
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Плагины Cardinal",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = Color(0xFFFF9800).copy(alpha = 0.22f),
+                            border = BorderStroke(1.dp, Color(0xFFFFA726)),
+                            shadowElevation = 4.dp,
+                            modifier = Modifier.testTag("cardinal_beta_badge")
+                        ) {
+                            Text(
+                                text = "BETA",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.ExtraBold
+                                ),
+                                color = Color(0xFFFFB74D),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
                     Text(
-                        text = "Плагины Cardinal",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = Color.White
-                    )
-                    Text(
-                        text = "Активно: ${config.activeCount} из ${config.plugins.size} • FunTop v1.1",
+                        text = "Python ${engineStatus.pythonVersion} • Активно: ${config.activeCount} из ${config.plugins.size} • FunTop v1.2",
                         style = MaterialTheme.typography.labelMedium,
                         color = FrostCyan
                     )
@@ -200,25 +237,42 @@ fun CardinalPluginsSheet(
                 Tab(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
-                    text = { Text("Плагины (${config.plugins.size})") },
-                    icon = { Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                    text = { Text("Движок", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    icon = { Icon(Icons.Rounded.Memory, contentDescription = null, modifier = Modifier.size(18.dp)) }
                 )
                 Tab(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    text = { Text("Консоль (${config.logs.size})") },
-                    icon = { Icon(Icons.Rounded.Terminal, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                    text = { Text("Плагины", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    icon = { Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(18.dp)) }
                 )
                 Tab(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
-                    text = { Text("Добавить") },
+                    text = { Text("Логи", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    icon = { Icon(Icons.Rounded.Terminal, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                )
+                Tab(
+                    selected = selectedTab == 3,
+                    onClick = { selectedTab = 3 },
+                    text = { Text("Добавить", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     icon = { Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp)) }
                 )
             }
 
             when (selectedTab) {
-                0 -> PluginsListTab(
+                0 -> CardinalEngineTab(
+                    config = engineConfig,
+                    status = engineStatus,
+                    onSaveConfig = onSaveEngineConfig,
+                    onStartEngine = onStartEngine,
+                    onStopEngine = onStopEngine,
+                    onReloadPlugins = onReloadPythonPlugins,
+                    onRaiseLotsNow = onRaiseLotsViaEngine,
+                    onTestTelegram = onTestTelegramBot,
+                    onTestStarsApi = onTestStarsApi
+                )
+                1 -> PluginsListTab(
                     plugins = config.plugins,
                     androidPushError = androidPushError,
                     onOpenNotificationSettings = onOpenNotificationSettings,
@@ -226,7 +280,7 @@ fun CardinalPluginsSheet(
                     onOpenSettings = { configuringPluginId = it.id },
                     onDeleteCustom = onDeleteCustomPlugin
                 )
-                1 -> CardinalConsoleTab(
+                2 -> CardinalConsoleTab(
                     logs = config.logs,
                     onClearLogs = onClearLogs
                 )
@@ -235,12 +289,12 @@ fun CardinalPluginsSheet(
                         onImportPluginBundle(bundle)
                         val rulesCount = bundle.extractedRules.size
                         val msg = if (rulesCount > 0) {
-                            "Плагин «${bundle.plugin.name}» встроен (+$rulesCount правил автоответа)"
+                            "Плагин «${bundle.plugin.name}» загружен в Python 3.11 (+$rulesCount правил)"
                         } else {
-                            "Плагин «${bundle.plugin.name}» автоматически встроен"
+                            "Плагин «${bundle.plugin.name}» загружен в Cardinal Python 3.11"
                         }
                         onShowMessage(msg)
-                        selectedTab = 0
+                        selectedTab = 1
                     },
                     onShowError = onShowMessage
                 )
@@ -342,6 +396,42 @@ private fun PluginsListTab(
                     onConfigure = { onOpenSettings(plugin) },
                     onDelete = { onDeleteCustom(plugin.id) }
                 )
+            }
+            item {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFFFF9800).copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, Color(0xFFFFA726).copy(alpha = 0.85f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("cardinal_beta_local_notice")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = Color(0xFFFF9800).copy(alpha = 0.25f),
+                            border = BorderStroke(1.dp, Color(0xFFFFA726))
+                        ) {
+                            Text(
+                                text = "BETA",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.ExtraBold
+                                ),
+                                color = Color(0xFFFFB74D),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                        Text(
+                            text = "Встроенный CPython 3.11 Cardinal работает прямо на вашем телефоне (включая фоновый режим 24/7, автовыдачу Stars/API и TG-бота).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFFFE0B2)
+                        )
+                    }
+                }
             }
         }
     }
@@ -698,7 +788,7 @@ private fun AddCardinalPluginTab(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                text = "Важно: оригинальный Python-движок Cardinal использует библиотеки ПК/сервера и Telegram-ботов (telebot/aiogram), которые не запускаются напрямую внутри APK. Для .py-плагинов FunTop автоматически переносит поддерживаемые команды чата, ответы и поднятие лотов.",
+                text = "Внутрь приложения встроен настоящий Python 3.11 (Chaquopy) с requests, BeautifulSoup4, pyTelegramBotAPI, PyYAML, python-dotenv и совместимым ядром FunPayAPI + Cardinal. Загружаемые .py-плагины сохраняются в память и выполняются напрямую в Python с полными хуками (BIND_TO_PRE_INIT, BIND_TO_NEW_ORDER, BIND_TO_NEW_MESSAGE, BIND_TO_ORDER_STATUS_CHANGED).",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(14.dp)

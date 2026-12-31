@@ -7,6 +7,10 @@ import android.net.Uri
 import android.webkit.CookieManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.cardinal.CardinalEngineConfig
+import com.example.cardinal.CardinalEngineStatus
+import com.example.cardinal.CardinalPythonRuntime
+import com.example.cardinal.StarsAutoDeliveryConfig
 import com.example.data.AppSettings
 import com.example.data.BookmarkItem
 import com.example.data.CardinalConfigState
@@ -74,6 +78,8 @@ data class MainUiState(
     val showPluginsSheet: Boolean = false,
     val showLiteBotSheet: Boolean = false,
     val cardinalConfig: CardinalConfigState = CardinalPluginsRepository.defaultConfigState(),
+    val cardinalEngineConfig: CardinalEngineConfig = CardinalEngineConfig(),
+    val cardinalEngineStatus: CardinalEngineStatus = CardinalEngineStatus(),
     val androidPushError: String? = null,
     val liteBotConfig: LiteBotConfigState = LiteBotConfigState(),
     val isInitialUrlLoaded: Boolean = false
@@ -130,6 +136,16 @@ class FunPayViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             liteBotRepository.configFlow.collect { liteBotConfig ->
                 _uiState.update { it.copy(liteBotConfig = liteBotConfig) }
+            }
+        }
+        viewModelScope.launch {
+            CardinalPythonRuntime.engineConfigFlow(getApplication()).collect { engineCfg ->
+                _uiState.update { it.copy(cardinalEngineConfig = engineCfg) }
+            }
+        }
+        viewModelScope.launch {
+            CardinalPythonRuntime.status.collect { engineStatus ->
+                _uiState.update { it.copy(cardinalEngineStatus = engineStatus) }
             }
         }
     }
@@ -605,7 +621,49 @@ class FunPayViewModel(application: Application) : AndroidViewModel(application) 
     // --- Cardinal Plugins Management ---
 
     fun setShowPluginsSheet(show: Boolean) {
+        if (show) {
+            CardinalPythonRuntime.refreshWebViewKeyStatus()
+        }
         _uiState.update { it.copy(showPluginsSheet = show) }
+    }
+
+    fun saveCardinalEngineConfig(config: CardinalEngineConfig) {
+        viewModelScope.launch {
+            CardinalPythonRuntime.saveEngineConfig(getApplication(), config)
+            cardinalRepository.appendLog("Cardinal Engine", "INFO", "Настройки движка сохранены")
+        }
+    }
+
+    fun startCardinalEngine() {
+        CardinalPythonRuntime.startService(getApplication())
+    }
+
+    fun stopCardinalEngine() {
+        CardinalPythonRuntime.stopService(getApplication())
+    }
+
+    fun reloadCardinalPythonPlugins(onResult: (String) -> Unit) {
+        CardinalPythonRuntime.reloadPlugins(getApplication()) { msg ->
+            viewModelScope.launch(Dispatchers.Main) { onResult(msg) }
+        }
+    }
+
+    fun raiseLotsViaCardinalEngine(onResult: (String) -> Unit) {
+        CardinalPythonRuntime.triggerRaiseNow(getApplication()) { msg ->
+            viewModelScope.launch(Dispatchers.Main) { onResult(msg) }
+        }
+    }
+
+    fun testCardinalTelegramBot(token: String, adminIds: String, onResult: (String) -> Unit) {
+        CardinalPythonRuntime.testTelegramBot(getApplication(), token, adminIds) { msg ->
+            viewModelScope.launch(Dispatchers.Main) { onResult(msg) }
+        }
+    }
+
+    fun testCardinalStarsApi(starsCfg: StarsAutoDeliveryConfig, onResult: (String) -> Unit) {
+        CardinalPythonRuntime.testStarsApi(getApplication(), starsCfg) { msg ->
+            viewModelScope.launch(Dispatchers.Main) { onResult(msg) }
+        }
     }
 
     fun setAndroidPushError(error: String?) {
@@ -622,12 +680,14 @@ class FunPayViewModel(application: Application) : AndroidViewModel(application) 
                 "INFO",
                 if (enabled) "Плагин включён" else "Плагин выключен"
             )
+            CardinalPythonRuntime.pushLiveRuntimeConfig(getApplication())
         }
     }
 
     fun updateCardinalInterval(pluginId: String, seconds: Int) {
         viewModelScope.launch {
             cardinalRepository.updatePluginInterval(pluginId, seconds)
+            CardinalPythonRuntime.pushLiveRuntimeConfig(getApplication())
         }
     }
 
@@ -641,27 +701,36 @@ class FunPayViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             cardinalRepository.addAutoResponseRule(trigger, reply)
             cardinalRepository.appendLog("Автоответчик", "INFO", "Добавлено правило: $trigger")
+            CardinalPythonRuntime.pushLiveRuntimeConfig(getApplication())
         }
     }
 
     fun removeAutoResponseRule(ruleId: String) {
-        viewModelScope.launch { cardinalRepository.removeAutoResponseRule(ruleId) }
+        viewModelScope.launch {
+            cardinalRepository.removeAutoResponseRule(ruleId)
+            CardinalPythonRuntime.pushLiveRuntimeConfig(getApplication())
+        }
     }
 
     fun addAutoDeliveryLot(keyword: String, rawItems: String) {
         viewModelScope.launch {
             cardinalRepository.addOrUpdateAutoDeliveryLot(keyword, rawItems)
             cardinalRepository.appendLog("Автовыдача", "INFO", "Обновлена база по ключу «$keyword»")
+            CardinalPythonRuntime.pushLiveRuntimeConfig(getApplication())
         }
     }
 
     fun removeAutoDeliveryLot(lotId: String) {
-        viewModelScope.launch { cardinalRepository.removeAutoDeliveryLot(lotId) }
+        viewModelScope.launch {
+            cardinalRepository.removeAutoDeliveryLot(lotId)
+            CardinalPythonRuntime.pushLiveRuntimeConfig(getApplication())
+        }
     }
 
     fun consumeAutoDelivery(lotKeyword: String, deliveredLine: String) {
         viewModelScope.launch {
             cardinalRepository.consumeAutoDeliveryItem(lotKeyword, deliveredLine)
+            CardinalPythonRuntime.pushLiveRuntimeConfig(getApplication())
         }
     }
 
@@ -704,11 +773,15 @@ class FunPayViewModel(application: Application) : AndroidViewModel(application) 
                 "Плагин установлен и автоматически встроен"
             }
             cardinalRepository.appendLog(bundle.plugin.name, "SUCCESS", msg)
+            CardinalPythonRuntime.pushLiveRuntimeConfig(getApplication())
         }
     }
 
     fun removeCustomPlugin(pluginId: String) {
-        viewModelScope.launch { cardinalRepository.removeCustomPlugin(pluginId) }
+        viewModelScope.launch {
+            cardinalRepository.removeCustomPlugin(pluginId)
+            CardinalPythonRuntime.pushLiveRuntimeConfig(getApplication())
+        }
     }
 
     fun appendCardinalLog(pluginName: String, level: String, message: String) {
@@ -786,6 +859,22 @@ class FunPayViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setLiteBotUseWillPay(enabled: Boolean) {
         viewModelScope.launch { liteBotRepository.setUseWillPay(enabled) }
+    }
+
+    fun setLiteBotWithdrawFeePercent(percent: Double) {
+        viewModelScope.launch { liteBotRepository.setWithdrawFeePercent(percent) }
+    }
+
+    fun setLiteBotAfkMode(enabled: Boolean, text: String?) {
+        viewModelScope.launch { liteBotRepository.setAfkMode(enabled, text) }
+    }
+
+    fun setLiteBotReviewChatAutoReply(enabled: Boolean, text: String?) {
+        viewModelScope.launch { liteBotRepository.setReviewChatAutoReply(enabled, text) }
+    }
+
+    fun setLiteBotFeatureToggle(key: String, enabled: Boolean) {
+        viewModelScope.launch { liteBotRepository.setFeatureToggle(key, enabled) }
     }
 
     fun setLiteBotCustomWallpaper(uri: Uri, onComplete: (Boolean) -> Unit) {

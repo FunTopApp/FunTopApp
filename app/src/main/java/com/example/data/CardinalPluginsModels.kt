@@ -110,8 +110,15 @@ object CardinalPluginParser {
             content.contains("lots/raise", ignoreCase = true)
         val hasOrderHook = content.contains("BIND_TO_NEW_ORDER", ignoreCase = true) ||
             content.contains("new_order", ignoreCase = true)
+        val hasOrderStatusHook = content.contains("BIND_TO_ORDER_STATUS_CHANGED", ignoreCase = true) ||
+            content.contains("order_status_changed", ignoreCase = true)
         val hasMsgHook = content.contains("BIND_TO_NEW_MESSAGE", ignoreCase = true) ||
             content.contains("new_message", ignoreCase = true)
+        val orderReply = if (hasOrderHook) extractHookReply(content, listOf("new_order", "on_new_order", "order_handler")) else null
+        val confirmReply = if (hasOrderStatusHook) extractHookReply(content, listOf("order_status", "on_order_status", "confirm", "status_changed")) else null
+        val logMessages = extractPythonLogs(content)
+        val tgNotifications = extractTelegramNotifications(content)
+        val loopIntervalSec = extractLoopIntervalSeconds(content)
 
         val autoActions = mutableListOf<String>()
         if (extractedRules.isNotEmpty()) {
@@ -121,7 +128,16 @@ object CardinalPluginParser {
             autoActions += "автоподнятие"
         }
         if (hasOrderHook) {
-            autoActions += "хук заказов"
+            autoActions += if (orderReply != null) "автоответ на новый заказ" else "хук заказов"
+        }
+        if (hasOrderStatusHook) {
+            autoActions += if (confirmReply != null) "автоответ после подтверждения" else "хук статусов заказа"
+        }
+        if (loopIntervalSec != null) {
+            autoActions += "таймер каждые ${loopIntervalSec}с"
+        }
+        if (tgNotifications.isNotEmpty()) {
+            autoActions += "уведомлений: ${tgNotifications.size}"
         }
         if (hasMsgHook && extractedRules.isEmpty()) {
             autoActions += "хук чата"
@@ -136,8 +152,22 @@ object CardinalPluginParser {
                 "Активирован ($escapedName v$version)"
             }
             append("  Cardinal.log('$escapedName', '${escapeSingleQuote(summary)}', 'SUCCESS');\n")
+            logMessages.forEach { lm ->
+                append("  Cardinal.log('$escapedName', '${escapeSingleQuote(lm)}', 'INFO');\n")
+            }
+            tgNotifications.forEach { notif ->
+                append("  Cardinal.notify('$escapedName', '${escapeSingleQuote(notif)}');\n")
+            }
             if (hasRaise) {
                 append("  if (window.__funTopRunAutoRaiseNow) { window.__funTopRunAutoRaiseNow(false); }\n")
+            }
+            if (loopIntervalSec != null) {
+                append("  Cardinal.setInterval(function() {\n")
+                if (hasRaise) {
+                    append("    if (window.__funTopRunAutoRaiseNow) { window.__funTopRunAutoRaiseNow(false); }\n")
+                }
+                append("    Cardinal.log('$escapedName', 'Выполнен цикл таймера (${loopIntervalSec}с)', 'INFO');\n")
+                append("  }, $loopIntervalSec);\n")
             }
             if (extractedRules.isNotEmpty()) {
                 append("  Cardinal.onChatMessage(function(msg) {\n")
@@ -145,12 +175,12 @@ object CardinalPluginParser {
                 append("    var lower = msg.text.toLowerCase();\n")
                 extractedRules.forEach { rule ->
                     val trig = escapeSingleQuote(rule.trigger.lowercase())
-                    val rep = escapeSingleQuote(rule.reply)
+                    val rep = escapeSingleQuote(normalizePlaceholders(rule.reply))
                     append("    if (lower.indexOf('$trig') !== -1) {\n")
                     append("      var key = 'funtop_py_' + window.location.pathname + '_${trig.hashCode()}';\n")
                     append("      if (!sessionStorage.getItem(key)) {\n")
                     append("        sessionStorage.setItem(key, '1');\n")
-                    append("        Cardinal.sendMessage('$rep'.replace(/\\{username\\}/g, msg.author || 'друг'));\n")
+                    append("        Cardinal.sendMessage('$rep'.replace(/\\{username\\}/g, msg.author || 'друг').replace(/\\{order_id\\}/g, msg.orderId || ''));\n")
                     append("        Cardinal.log('$escapedName', 'Автоответ на «$trig»', 'SUCCESS');\n")
                     append("      }\n")
                     append("      return;\n")
@@ -158,13 +188,35 @@ object CardinalPluginParser {
                 }
                 append("  });\n")
             }
+            if (orderReply != null) {
+                val safeOrderReply = escapeSingleQuote(normalizePlaceholders(orderReply))
+                append("  Cardinal.onNewOrder(function(evt) {\n")
+                append("    var key = 'funtop_py_ord_' + (evt.orderId || window.location.pathname);\n")
+                append("    if (sessionStorage.getItem(key)) return;\n")
+                append("    sessionStorage.setItem(key, '1');\n")
+                append("    var text = '$safeOrderReply'.replace(/\\{username\\}/g, evt.author || 'друг').replace(/\\{order_id\\}/g, evt.orderId || '');\n")
+                append("    Cardinal.sendMessage(text);\n")
+                append("    Cardinal.notify('$escapedName', 'Новый заказ ' + (evt.orderId || '') + ' — отправлен автоответ');\n")
+                append("  });\n")
+            }
+            if (confirmReply != null) {
+                val safeConfirmReply = escapeSingleQuote(normalizePlaceholders(confirmReply))
+                append("  Cardinal.onOrderConfirmed(function(evt) {\n")
+                append("    var key = 'funtop_py_cfm_' + (evt.orderId || window.location.pathname);\n")
+                append("    if (sessionStorage.getItem(key)) return;\n")
+                append("    sessionStorage.setItem(key, '1');\n")
+                append("    var text = '$safeConfirmReply'.replace(/\\{username\\}/g, evt.author || 'друг').replace(/\\{order_id\\}/g, evt.orderId || '');\n")
+                append("    Cardinal.sendMessage(text);\n")
+                append("    Cardinal.notify('$escapedName', 'Заказ подтверждён ' + (evt.orderId || '') + ' — отправлен ответ');\n")
+                append("  });\n")
+            }
             append("}\n")
         }
 
         val note = if (autoActions.isNotEmpty()) {
-            "Автоматически подключено: ${autoActions.joinToString(", ")}."
+            "Лёгкий рантайм FunTop подключил: ${autoActions.joinToString(", ")}."
         } else {
-            "Плагин подключён к движку FunTop."
+            "Плагин подключён к лёгкому рантайму FunTop."
         }
 
         val plugin = CardinalPlugin(
@@ -184,6 +236,64 @@ object CardinalPluginParser {
         return ParsedCardinalBundle(plugin = plugin, extractedRules = extractedRules)
     }
 
+    private fun normalizePlaceholders(raw: String): String = raw
+        .replace(Regex("""\{(?:message\.author|e\.message\.author|author|buyer)\}"""), "{username}")
+        .replace(Regex("""\{(?:order\.id|e\.order\.id|orderId)\}"""), "{order_id}")
+        .replace("\r\n", "\\n")
+        .replace("\n", "\\n")
+
+    private fun extractHookReply(content: String, fnHints: List<String>): String? {
+        for (hint in fnHints) {
+            val fnRegex = Regex("""(?is)def\s+[^\n]*$hint[^\n]*:\s*(.*?)(?=\ndef\s|\Z)""")
+            val block = fnRegex.find(content)?.groupValues?.getOrNull(1) ?: continue
+            val triple = Regex("""(?s)send_message\([^,\n]+,\s*[fFrR]?(?:\"{3}(.*?)\"{3}|'{3}(.*?)'{3})""").find(block)
+            if (triple != null) {
+                val text = (triple.groupValues[1].ifBlank { triple.groupValues[2] }).trim()
+                if (text.isNotBlank()) return text
+            }
+            val single = Regex("""send_message\([^,\n]+,\s*[fFrR]?["']([^"'\n]{2,300})["']""").find(block)
+            if (single != null) {
+                val text = single.groupValues[1].trim()
+                if (text.isNotBlank()) return text
+            }
+        }
+        return null
+    }
+
+    private fun extractPythonLogs(content: String): List<String> {
+        val logRegex = Regex("""(?:logger\.(?:info|warning|debug|error)|print)\(\s*[fFrR]?["']([^"'\n]{3,160})["']""")
+        return logRegex.findAll(content)
+            .map { it.groupValues[1].trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .take(4)
+            .toList()
+    }
+
+    private fun extractTelegramNotifications(content: String): List<String> {
+        val tgRegex = Regex("""bot\.send_message\([^,\n]+,\s*[fFrR]?["']([^"'\n]{3,200})["']""")
+        return tgRegex.findAll(content)
+            .map { it.groupValues[1].trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .take(3)
+            .toList()
+    }
+
+    private fun extractLoopIntervalSeconds(content: String): Int? {
+        if (!content.contains("while", ignoreCase = true) && !content.contains("Thread", ignoreCase = true)) {
+            return null
+        }
+        val multMatch = Regex("""sleep\(\s*(\d+)\s*\*\s*(\d+)\s*\)""").find(content)
+        if (multMatch != null) {
+            val a = multMatch.groupValues[1].toIntOrNull() ?: return null
+            val b = multMatch.groupValues[2].toIntOrNull() ?: return null
+            return (a * b).coerceIn(30, 86_400)
+        }
+        val singleMatch = Regex("""sleep\(\s*(\d+)\s*\)""").find(content) ?: return null
+        return singleMatch.groupValues[1].toIntOrNull()?.coerceIn(30, 86_400)
+    }
+
     private fun extractPythonAutoResponses(content: String): List<AutoResponseRule> {
         val found = LinkedHashMap<String, String>()
 
@@ -197,32 +307,36 @@ object CardinalPluginParser {
             }
         }
 
-        // Pattern 2: if "trigger" in ... followed within 220 chars by send_message(..., "reply")
+        // Pattern 2: if "trigger" in ... followed within 240 chars by send_message(..., "reply" or """reply""")
         val ifReplyRegex = Regex(
-            """(?s)if\s+["']([^"'\n]{2,50})["']\s+in\s+[^\n:]{1,80}:.{0,220}?send_message\([^,\n]+,\s*[fFrR]?["']([^"'\n]{2,300})["']"""
+            """(?s)if\s+["']([^"'\n]{2,50})["']\s+in\s+[^\n:]{1,80}:.{0,240}?send_message\([^,\n]+,\s*[fFrR]?(?:\"{3}(.*?)\"{3}|'{3}(.*?)'{3}|"([^"\n]{2,300})"|'([^'\n]{2,300})')"""
         )
         ifReplyRegex.findAll(content).forEach { match ->
             val key = match.groupValues[1].trim()
-            val value = match.groupValues[2].trim()
-            if (key.isNotBlank() && value.isNotBlank()) {
+            val value = listOf(2, 3, 4, 5).firstNotNullOfOrNull { idx ->
+                match.groupValues.getOrNull(idx)?.trim()?.takeIf { it.isNotBlank() }
+            }
+            if (key.isNotBlank() && !value.isNullOrBlank()) {
                 found.putIfAbsent(key, value)
             }
         }
 
-        // Pattern 3: if ... == "!cmd" followed by send_message(..., "reply")
-        val eqReplyRegex = Regex(
-            """(?s)==\s*["']([^"'\n]{2,50})["']\s*:.{0,220}?send_message\([^,\n]+,\s*[fFrR]?["']([^"'\n]{2,300})["']"""
+        // Pattern 3: if ... == "!cmd" or .startswith("!cmd") followed by send_message(..., "reply")
+        val eqOrStartsRegex = Regex(
+            """(?s)(?:==\s*["']([^"'\n]{2,50})["']|\.startswith\(\s*["']([^"'\n]{2,50})["']\s*\))\s*:.{0,240}?send_message\([^,\n]+,\s*[fFrR]?(?:\"{3}(.*?)\"{3}|'{3}(.*?)'{3}|"([^"\n]{2,300})"|'([^'\n]{2,300})')"""
         )
-        eqReplyRegex.findAll(content).forEach { match ->
-            val key = match.groupValues[1].trim()
-            val value = match.groupValues[2].trim()
-            if (key.isNotBlank() && value.isNotBlank()) {
+        eqOrStartsRegex.findAll(content).forEach { match ->
+            val key = match.groupValues[1].ifBlank { match.groupValues[2] }.trim()
+            val value = listOf(3, 4, 5, 6).firstNotNullOfOrNull { idx ->
+                match.groupValues.getOrNull(idx)?.trim()?.takeIf { it.isNotBlank() }
+            }
+            if (key.isNotBlank() && !value.isNullOrBlank()) {
                 found.putIfAbsent(key, value)
             }
         }
 
         return found.entries.take(15).map { (trigger, reply) ->
-            AutoResponseRule(trigger = trigger, reply = reply)
+            AutoResponseRule(trigger = trigger, reply = normalizePlaceholders(reply))
         }
     }
 

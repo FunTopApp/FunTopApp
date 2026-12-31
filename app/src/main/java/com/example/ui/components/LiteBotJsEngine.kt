@@ -184,18 +184,34 @@ object LiteBotJsEngine {
                             display: flex !important;
                             flex-wrap: nowrap !important;
                             overflow-x: auto !important;
-                            gap: 6px !important;
-                            padding: 6px 8px !important;
-                            margin-bottom: 6px !important;
-                            background: ` + lb.panelHex + ` !important;
-                            border: 1px solid ` + lb.borderHex + ` !important;
-                            border-radius: 10px !important;
+                            scrollbar-width: none !important;
+                            align-items: center !important;
+                            gap: 4px !important;
+                            padding: 4px 8px !important;
+                            margin: 0 10px 6px 10px !important;
+                            background: ` + (lb.isLightTheme ? '#F1F5F9' : 'rgba(35, 36, 40, 0.90)') + ` !important;
+                            border: 1px solid ` + (lb.isLightTheme ? '#CBD5E1' : 'rgba(255, 255, 255, 0.08)') + ` !important;
+                            border-radius: 999px !important;
+                        }
+                        #funtop-lite-emoji-bar::-webkit-scrollbar {
+                            display: none !important;
                         }
                         .funtop-lite-emoji-btn {
                             background: transparent !important;
+                            background-color: transparent !important;
+                            background-image: none !important;
                             border: none !important;
+                            box-shadow: none !important;
+                            border-radius: 50% !important;
+                            width: 32px !important;
+                            height: 32px !important;
+                            min-width: 32px !important;
+                            flex: 0 0 auto !important;
+                            display: inline-flex !important;
+                            align-items: center !important;
+                            justify-content: center !important;
                             font-size: 18px !important;
-                            padding: 2px 5px !important;
+                            padding: 0 !important;
                             cursor: pointer !important;
                         }
                         #funtop-lite-willpay-wrap {
@@ -743,6 +759,6 @@ object LiteBotJsEngine {
                     }
                 } catch (e) {}
             })();
-        """.trimIndent()
+        """.trimIndent() + "\n" + LiteBotExtrasJs.buildExtrasScript(config)
     }
 }
