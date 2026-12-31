@@ -88,7 +88,12 @@ googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.W
 chaquopy {
   defaultConfig {
     version = "3.11"
-    buildPython("/usr/bin/python3")
+    val envPython = System.getenv("CHAQUOPY_BUILD_PYTHON")
+    when {
+      !envPython.isNullOrBlank() -> buildPython(envPython)
+      file("/usr/bin/python3.11").exists() -> buildPython("/usr/bin/python3.11")
+      else -> buildPython("/usr/bin/python3")
+    }
     pip {
       install("requests")
       install("beautifulsoup4")

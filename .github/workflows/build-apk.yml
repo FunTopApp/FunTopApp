@@ -21,6 +21,26 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
+      - name: Set up Python 3.11 (for Chaquopy)
+        id: setup-python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Configure Chaquopy buildPython
+        run: |
+          PY311="${{ steps.setup-python.outputs.python-path }}"
+          echo "Using Python for Chaquopy: $PY311"
+          "$PY311" --version
+          echo "CHAQUOPY_BUILD_PYTHON=$PY311" >> "$GITHUB_ENV"
+
+      - name: Accept Android SDK licenses
+        run: |
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ -n "$SDK_DIR" ] && [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          fi
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
@@ -38,12 +58,13 @@ jobs:
       - name: Build Debug APK
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Prepare versioned APK
         run: |
-          echo "APP_VERSION=1.2" >> $GITHUB_ENV
+          echo "APP_VERSION=1.2" >> "$GITHUB_ENV"
           cp app/build/outputs/apk/debug/app-debug.apk "FunTop-v1.2.apk"
+          ls -lh "FunTop-v1.2.apk"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
@@ -57,16 +78,20 @@ jobs:
         run: |
           TAG="v1.2"
           RELEASE_TITLE="FunTop v1.2 — Крупное обновление"
-          RELEASE_NOTES="Крупное обновление FunTop v1.2:
+          RELEASE_NOTES="$(cat <<'EOF'
+          Крупное обновление FunTop v1.2:
           • Настоящий встроенный Cardinal (Python 3.11): полноценное выполнение оригинальных .py/.zip плагинов прямо на телефоне, совместимый FunPayAPI, фоновая служба, Telegram-бот и автовыдача (включая Telegram Stars / HTTPS Supplier API)
           • FunPay Lite Bot разделён на 9 удобных разделов: Темы, Лоты, Финансы, Профиль, Чат, Ответы, Заказы, Отчёты и Инфо
           • Лоты и профиль: точная цена и расчёт прибыли в редакторе лота, ссылка для покупателя, комиссия категории и вывода, избранные игры, панель поиска/поднятия лотов в профиле и значки промо-лотов
           • Расширенный чат и автоответы: папки диалогов, закрепы, цветные теги, черновики, цитирование сообщений (↩), быстрые фразы по /, «Прочитать всё», счётчик заказов покупателя, режим «Я не на месте» (AFK) и автоответ на отзыв в чате
           • Заказы и финансы: сводка оборота, копирование ID неподтверждённых заказов, напоминание о подтверждении, статистика баланса и экспорт в Excel (.csv)
-          • Обновлён интерфейс чатов/поиска и версия приложения в системе до 1.2 (включая тёмную тему лутереи и фиксы текстур)"
+          • Обновлён интерфейс чатов/поиска и версия приложения в системе до 1.2 (включая тёмную тему лутереи и фиксы текстур)
+          EOF
+          )"
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "FunTop-v1.2.apk" --clobber
+            gh release edit "$TAG" --title "$RELEASE_TITLE" --notes "$RELEASE_NOTES" --latest
           else
             gh release create "$TAG" "FunTop-v1.2.apk" \
               --title "$RELEASE_TITLE" \
